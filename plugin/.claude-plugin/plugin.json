@@ -1,0 +1,29 @@
+{
+  "name": "afar",
+  "version": "0.1.1",
+  "description": "Control your Claude Code sessions from your phone and let Claude work in your real, signed-in Chrome. End-to-end encrypted, no new logins on the phone or in Chrome.",
+  "author": {
+    "name": "nk-batman21"
+  },
+  "homepage": "https://github.com/nk-batman21/afar",
+  "repository": "https://github.com/nk-batman21/afar",
+  "license": "MIT",
+  "keywords": [
+    "remote-control",
+    "phone",
+    "mobile",
+    "approvals",
+    "notifications",
+    "chrome",
+    "browser",
+    "browser-automation",
+    "end-to-end-encryption",
+    "self-hosted",
+    "ssh",
+    "claude-desktop"
+  ],
+  "engines": {
+    "claude-code": ">=2.1.287"
+  },
+  "types": "./types/index.d.ts"
+}
