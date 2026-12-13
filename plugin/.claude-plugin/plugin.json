@@ -1,6 +1,6 @@
 {
   "name": "afar",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "Control your Claude Code sessions from your phone and let Claude work in your real, signed-in Chrome. End-to-end encrypted, no new logins on the phone or in Chrome.",
   "author": {
     "name": "nk-batman21"

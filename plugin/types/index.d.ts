@@ -1,7 +1,7 @@
 // Afar's session state contract: every value a pane or the status line draws from.
 
 /** Why a pairing ticket ended without a phone. */
-export type PairFailure = 'expired' | 'cancelled' | 'relay-unreachable' | 'relay-busy' | 'relay-key' | 'ticket-cap'
+export type PairFailure = 'expired' | 'cancelled' | 'relay-unreachable' | 'relay-busy' | 'relay-key' | 'room-limit' | 'ticket-cap'
 
 /** What the Pair pane shows, one step of the pairing ticket at a time. */
 export type PairView =
