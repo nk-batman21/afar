@@ -56,6 +56,7 @@ import { remindAboutNet } from './own-relay/net-tool'
 import { addIdentity, identitiesText, linkPath, linkPaths, removeIdentity, settleIdentities, type PathHooks } from './own-relay/net-accounts'
 import { recheckRelayHere, updateRelayHereOnce, updateRelayNow } from './own-relay/upgrade'
 import { afarLine, tellOnce, updateCommand, watchReleases } from './update/index'
+import { tellOlderVersions } from './update/older'
 import { isJustUpdated, watchReload } from './update/reload'
 import { followEnvRelay } from './own-relay/follow'
 import { hereInUse, IN_USE, relayOff, watchRetire } from './own-relay/off'
@@ -174,6 +175,7 @@ export function register(on: On): void {
       recheckRelayHere($)
       // After an update the host picks up the new code too (update/reload.ts); it keeps the phones' offer current.
       watchReload($)
+      void tellOlderVersions($).catch(() => {})
       watchReleases($)
       // `afar-server pair-link` asks it for a pairing link, over SSH on a computer with no screen.
       void serveLinks($).catch(() => {})
@@ -217,6 +219,7 @@ export function register(on: On): void {
     if (isPersonHere) void tellOnce($).catch(() => {})
     watchReleases($, !isPersonHere)
     watchReload($)
+    void tellOlderVersions($).catch(() => {})
     // A program rebuilt while this session runs reaches the relay too, with nobody restarting anything.
     recheckRelayHere($)
     void finishRevocationsNow($)

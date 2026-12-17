@@ -8,6 +8,7 @@ import { registry, type Member } from '../src/mirror/registry'
 import { createTransport } from '../src/mirror/transport'
 import { OLD_CODE, updateRelayNow } from '../src/own-relay/upgrade'
 import { codeCheck, RELOAD_FIX } from '../src/setup/doctor'
+import { LAST_ALONE, tellOlderVersions } from '../src/update/older'
 import { createTicket, derivePairing, exportPublicKey, generateKeyPair, seal, type Envelope } from '../src/vendor/deps.js'
 import { localStore } from './mirror-store'
 
@@ -91,6 +92,64 @@ test('a session on the folder\'s code takes the hub from older code at once; nev
   const stale = hubLease(alone.host, base, 'stale', 'mirror', OLD)
   expect((await stale.renew(60_000))?.owner).toBe('stale')
   expect([stale.held(), await stale.current()]).toEqual([false, true])
+})
+
+/** One computer whose plugin cache keeps each version in a folder of its own; `session` is one that loaded `version`. */
+function cache(installed: string, builds: Record<string, string | undefined>) {
+  const store = localStore()
+  const plugins = '/home/me-' + ++roots + '/.claude/plugins'
+  const folder = plugins + '/cache/afar/afar'
+  const idFile = (version: string) => folder + '/' + version + '/hooks/build-id.txt'
+  const files = new Map<string, string>(Object.entries(builds).flatMap(([v, b]) => (b ? [[idFile(v), b + '\n'] as const] : [])))
+  files.set(plugins + '/installed_plugins.json',
+    JSON.stringify({ version: 2, plugins: { 'afar@afar': [{ scope: 'user', version: installed }] } }))
+  const written: string[] = []
+  const session = (version: string) => ({
+    store,
+    plugin: { root: folder + '/' + version, name: 'afar' },
+    fs: {
+      read: async (path: string) => files.get(path) ?? Promise.reject(new Error('ENOENT')),
+      write: async (path: string, text: string) => { written.push(path); files.set(path, text) },
+      list: async (path: string) => {
+        if (path !== folder) throw new Error('ENOENT')
+        return [...Object.keys(builds), '.in_use'].map(name => ({ name, kind: 'dir' })).concat({ name: '0.1.1', kind: 'file' })
+      },
+    },
+    clock: { after: () => ({ cancel() {} }), sleep: () => new Promise<void>(() => {}) },
+    env: { get: async () => undefined },
+    process: { run: async () => ({ exitCode: 127, stdout: '', stderr: '' }) },
+  }) as unknown as EngineInterface
+  return { session, files, written, idFile }
+}
+
+test('after an update in the plugin cache, the version installed decides, not the folder a session came from: the hub changes hands once', async () => {
+  const pc = cache('0.1.8', { '0.1.7': OLD, '0.1.8': NEW })
+  expect(await installedBuild(pc.session('0.1.7'))).toBe(NEW)
+  expect(await isOldCode(pc.session('0.1.7'), OLD)).toBe(true)
+  const old = hubLease(pc.session('0.1.7'), base, 'old', 'mirror', OLD)
+  const fresh = hubLease(pc.session('0.1.8'), base, 'new', 'mirror', NEW)
+  expect((await old.renew(60_000))?.owner).toBe('old')
+  expect((await fresh.renew(60_000))?.owner).toBe('new')
+  // It took the hub back here, and the two went on like that every few seconds.
+  expect(await old.renew(60_000)).toBe(undefined)
+  expect(await fresh.current()).toBe(true)
+  // An installed version that cannot be read leaves this session's own folder to say.
+  expect(await installedBuild(cache('0.1.9', { '0.1.8': NEW }).session('0.1.8'))).toBe(NEW)
+})
+
+test('versions that only look at their own folder find the installed build there, and only a session on that build writes it', async () => {
+  expect(LAST_ALONE).toBe('0.1.6')
+  const versions = { '0.1.0': undefined, '0.1.4': OLD, '0.1.6': OLD, '0.1.7': 'cccccccccccc', '0.1.8': NEW }
+  const pc = cache('0.1.8', versions)
+  expect(await tellOlderVersions(pc.session('0.1.7'), 'cccccccccccc')).toBe(0)
+  expect(await tellOlderVersions(pc.session('0.1.8'), NEW)).toBe(2)
+  expect(pc.written).toEqual([pc.idFile('0.1.4'), pc.idFile('0.1.6')])
+  expect([pc.files.get(pc.idFile('0.1.6')), pc.files.get(pc.idFile('0.1.7')), pc.files.get(pc.idFile('0.1.0'))])
+    .toEqual([NEW + '\n', 'cccccccccccc\n', undefined])
+  // Told once: the next session finds nothing to write. Nor is there anything to tell outside the plugin cache.
+  expect(await tellOlderVersions(pc.session('0.1.8'), NEW)).toBe(0)
+  expect(await tellOlderVersions(computer(NEW).host, NEW)).toBe(0)
+  expect(pc.written).toHaveLength(2)
 })
 
 test('hand-over on a relay: the newer hub reads and handles the phone\'s message once, the older stops, and phones are read by the newer', async () => {

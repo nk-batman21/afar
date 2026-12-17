@@ -1,6 +1,6 @@
 import type { EngineInterface } from 'claude-code'
 
-import { REPOSITORY } from './release'
+import { isNewer as isNewerVersion, isVersion, REPOSITORY } from './release'
 
 // How this Afar was installed, read from Claude Code's own records. A plugin
 // installed from a marketplace runs from Claude Code's plugin cache,
@@ -9,8 +9,10 @@ import { REPOSITORY } from './release'
 // Only a marketplace that is the public GitHub repository updates in one step;
 // a folder or zip marketplace, or `--plugin-dir`, is updated by hand.
 
+/** A plugin folder in Claude Code's plugin cache, in parts. */
+export type CacheParts = { plugins: string; marketplace: string; plugin: string; separator: string }
 export type Install =
-  | { kind: 'github'; marketplace: string; plugin: string; plugins: string; separator: string }
+  | ({ kind: 'github' } & CacheParts)
   | { kind: 'folder' }
   | { kind: 'unknown' }
 
@@ -30,7 +32,7 @@ export function isGitHubSource(source: Source | undefined): boolean {
 }
 
 /** The plugin cache parts of a plugin folder: undefined for a folder outside Claude Code's plugin cache. */
-export function cacheParts(root: string): { plugins: string; marketplace: string; plugin: string; separator: string } | undefined {
+export function cacheParts(root: string): CacheParts | undefined {
   const separator = root.includes('\\') ? '\\' : '/'
   const parts = root.replace(/[\\/]+$/, '').split(/[\\/]/)
   if (parts.length < 5 || parts.at(-4)?.toLowerCase() !== 'cache') return undefined
@@ -61,7 +63,7 @@ export async function installKind($: EngineInterface): Promise<Install> {
  * records say now (installed_plugins.json): after an update, the new one;
  * the highest when several scopes hold it.
  */
-export async function installedVersion($: EngineInterface, install: Extract<Install, { kind: 'github' }>,
+export async function installedVersion($: EngineInterface, install: CacheParts,
   isNewer: (a: string, b: string) => boolean): Promise<string | undefined> {
   const text = await $.fs.read(install.plugins + install.separator + 'installed_plugins.json').catch(() => undefined)
   if (typeof text !== 'string') return undefined
@@ -73,6 +75,22 @@ export async function installedVersion($: EngineInterface, install: Extract<Inst
   } catch {
     return undefined
   }
+}
+
+/** The folder that holds every version of the plugin Claude Code keeps, each in one named after it. */
+export const versionsFolder = (parts: CacheParts) =>
+  [parts.plugins, 'cache', parts.marketplace, parts.plugin].join(parts.separator)
+
+/**
+ * The folder new sessions load the plugin in `root` from: the installed
+ * version's, which after an update is not `root`. Undefined outside the plugin
+ * cache, where the plugin has one folder, and when the records cannot be read.
+ */
+export async function installedRoot($: EngineInterface, root: string): Promise<string | undefined> {
+  const parts = cacheParts(root)
+  if (!parts) return undefined
+  const version = await installedVersion($, parts, isNewerVersion)
+  return isVersion(version) ? versionsFolder(parts) + parts.separator + version : undefined
 }
 
 /** The steps that move a folder or zip install to the GitHub marketplace, keeping the plugin's data (same id, afar@afar). */
