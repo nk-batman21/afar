@@ -1,27 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { attachStream, blackCameraWayOut, createCameraVideo, openCamera, pairingFragment } from "./scan";
-
-const ORIGIN = "https://app.example";
-
-describe("pairingFragment", () => {
-  it("takes a pairing link for this app and gives its fragment", () => {
-    expect(pairingFragment(`${ORIGIN}/#ticketId=abc&mk=key&cn=Laptop`, ORIGIN)).toBe("#ticketId=abc&mk=key&cn=Laptop");
-    expect(pairingFragment(`  ${ORIGIN}/#ticketId=abc\n`, ORIGIN)).toBe("#ticketId=abc");
-  });
-
-  it("refuses another site's link, even one that carries a ticket", () => {
-    expect(pairingFragment("https://elsewhere.example/#ticketId=abc", ORIGIN)).toBeUndefined();
-    expect(pairingFragment("http://app.example/#ticketId=abc", ORIGIN)).toBeUndefined();
-  });
-
-  it("refuses this app's links that are not pairing links, and text that is no link", () => {
-    expect(pairingFragment(`${ORIGIN}/settings`, ORIGIN)).toBeUndefined();
-    expect(pairingFragment(`${ORIGIN}/#mk=key`, ORIGIN)).toBeUndefined();
-    expect(pairingFragment("WIFI:S:home;T:WPA;P:secret;;", ORIGIN)).toBeUndefined();
-    expect(pairingFragment("", ORIGIN)).toBeUndefined();
-  });
-});
+import { attachStream, blackCameraWayOut, createCameraVideo, openCamera } from "./scan";
 
 const IPHONE_SAFARI = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Mobile/15E148 Safari/604.1";
 const IPHONE_CHROME = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) CriOS/131.0.6778.73 Mobile/15E148 Safari/604.1";

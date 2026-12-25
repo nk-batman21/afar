@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { b64urlEncode } from "@afar/protocol";
 
-import { hasPairingTicket, takePairingLink, watchPairingLinks } from "./pairing";
+import { dropKeptTicket, hasPairingTicket, takePairingLink, watchPairingLinks } from "./pairing";
 
 const ORIGIN = "https://app.example";
 
@@ -18,8 +18,13 @@ function ticketFragment(expiresAt = Date.now() + 60_000): string {
   })}&mk=machine-key&cn=Laptop`;
 }
 
-/** The page's address and history as start-up sees them. */
-function openAt(hash: string) {
+/** The page's address, history and tab storage as start-up sees them. */
+function openAt(hash: string, tab = new Map<string, string>()) {
+  vi.stubGlobal("sessionStorage", {
+    getItem: (key: string) => tab.get(key) ?? null,
+    setItem: (key: string, value: string) => void tab.set(key, value),
+    removeItem: (key: string) => void tab.delete(key),
+  });
   const replaceState = vi.fn((_state: unknown, _title: string, url: string) => {
     location.hash = new URL(url, ORIGIN).hash;
   });
@@ -42,6 +47,23 @@ describe("takePairingLink, at start-up", () => {
   it("says expired for a ticket past its time, so the pair screen shows that rather than Welcome", () => {
     openAt(ticketFragment(Date.now() - 1));
     expect(takePairingLink()).toBe("expired");
+  });
+
+  it("still pairs when the page has to load again before pairing started, and not after", () => {
+    const tab = new Map<string, string>();
+    openAt(ticketFragment(), tab);
+    takePairingLink();
+    openAt("", tab);
+    expect(takePairingLink()).toMatchObject({ computer: "Laptop", ticket: { room: "room-1" } });
+    dropKeptTicket();
+    expect(takePairingLink()).toBeUndefined();
+  });
+
+  it("forgets a kept ticket past its time instead of showing it expired on every load", () => {
+    const tab = new Map([["afar.pairing", ticketFragment(Date.now() - 1)]]);
+    openAt("", tab);
+    expect(takePairingLink()).toBeUndefined();
+    expect(tab.size).toBe(0);
   });
 
   it("leaves an address without a ticket alone", () => {

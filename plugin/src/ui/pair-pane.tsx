@@ -52,6 +52,10 @@ export const LINK_SELECT = 'This screen could not copy. Select the link under th
 /** Above the QR: laptops rarely scan, so its link is offered as plainly as the code itself. */
 export const SCAN_HEADING = 'Scan with your phone, or open this link on any device'
 
+/** One app on the phone holds every computer (web/src/app/pairing-link.ts), so whichever Afar it has can scan this code. */
+export const SCAN_IN_APP = 'Already have Afar on the phone? Scan this from there (Scan code, or Pair another computer in Settings): ' +
+  'one app holds all your computers.'
+
 export const FAILURES: Record<PairFailure, string> = {
   expired: 'This code expired.',
   cancelled: 'Pairing was cancelled.',
@@ -131,12 +135,12 @@ export function PairPane(props: {
           {ownAppHost(view.url)
             ? (
               <Box flexDirection="column">
-                <Text {...look.dim}>Or open the Afar app ({appHost(view.url)}) on the phone and tap Scan code.</Text>
+                <Text {...look.dim}>{SCAN_IN_APP}</Text>
                 <Text {...look.dim}>{ownAppLine(appHost(view.url), !props.isFirst)}</Text>
                 {isPlainHttpLink(view.url) && <Text {...look.dim}>{PLAIN_HTTP_LINE}</Text>}
               </Box>
             )
-            : <Text {...look.dim}>Or open the Afar app ({appHost(view.url)}) on the phone and tap Scan code. The app only loads from there: your sessions go through the relay below, end-to-end encrypted.</Text>}
+            : <Text {...look.dim}>{SCAN_IN_APP} The app only loads from {appHost(view.url)}: your sessions go through the relay below, end-to-end encrypted.</Text>}
           <Text {...look.dimFigures}>
             {view.computer} · {view.fingerprint} · expires in {countdown(view.expiresAt, now)}
           </Text>

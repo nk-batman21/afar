@@ -46,14 +46,25 @@ export type PairingLink = {
   byLink: boolean;
 };
 
+/** Where the ticket waits, in this tab only, until the pair screen has used it. */
+const KEPT = "afar.pairing";
+
 /**
  * Reads the ticket from the page address and removes it at once, so the secret
- * never sits in history or a shared screenshot. Undefined when there is none.
+ * never sits in history or a shared screenshot. This tab keeps it until pairing
+ * starts: a page that has to load again first (a script lost on a weak network,
+ * a new build) still pairs, where it used to open on the welcome screen with no
+ * code. Undefined when there is none.
  */
 export function takePairingLink(): PairingLink | "expired" | undefined {
-  if (!hasPairingTicket(location.hash)) return undefined;
-  const fragment = new URLSearchParams(location.hash.slice(1));
-  history.replaceState(null, "", location.pathname);
+  const isInAddress = hasPairingTicket(location.hash);
+  const hash = isInAddress ? location.hash : keptTicket();
+  if (!hash) return undefined;
+  if (isInAddress) {
+    keepTicket(hash);
+    history.replaceState(null, "", location.pathname);
+  }
+  const fragment = new URLSearchParams(hash.slice(1));
   try {
     const ticket = ticketFromUrl(`${location.origin}/#${fragment.toString()}`);
     return {
@@ -63,8 +74,31 @@ export function takePairingLink(): PairingLink | "expired" | undefined {
       byLink: fragment.get("by") === "link",
     };
   } catch {
-    return "expired";
+    dropKeptTicket();
+    return isInAddress ? "expired" : undefined;
   }
+}
+
+// A browser that refuses storage only loses the second chance.
+function keptTicket(): string | undefined {
+  try {
+    return sessionStorage.getItem(KEPT) ?? undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+function keepTicket(hash: string): void {
+  try {
+    sessionStorage.setItem(KEPT, hash);
+  } catch {}
+}
+
+/** Pairing answered (a code, a computer to confirm, or a failure): loading the page again no longer brings the ticket back. */
+export function dropKeptTicket(): void {
+  try {
+    sessionStorage.removeItem(KEPT);
+  } catch {}
 }
 
 /** Whether an address fragment carries a pairing ticket. */

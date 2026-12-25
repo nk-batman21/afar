@@ -13,6 +13,11 @@ export function listedOrigin(origin: string, configured = "") {
   } catch { return false }
 }
 
+/** An https origin as a browser serializes it: the phone app at any address, never `null` or a plain-http page. */
+export function secureOrigin(origin: string) {
+  return origin.startsWith("https://") && listedOrigin(origin, origin)
+}
+
 export function cors(response: Response, origin: string | null) {
   const outgoing = new Response(response.body, {
     status: response.status, statusText: response.statusText, headers: response.headers, webSocket: response.webSocket

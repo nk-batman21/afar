@@ -139,7 +139,7 @@ Die App übernimmt die Sprache deines Handys. Du kannst in den Einstellungen auc
 
 ## Mehrere Computer und Geräte
 
-Du kannst ein Handy mit mehreren Computern koppeln und auf der Startseite zwischen ihnen wechseln. Auch mehrere Handys und Browser pro Computer sind möglich. Auf dem Computer siehst du für jedes Gerät, wann es zuletzt verbunden war. Du kannst die Kopplung auf beiden Seiten aufheben. Nach 30 Tagen ohne Nutzung wird das Gerät automatisch entfernt.
+Du kannst ein Handy mit mehreren Computern koppeln und auf der Startseite zwischen ihnen wechseln. Zum Hinzufügen tippst du in den Einstellungen der App auf **Weiteren Computer koppeln** und scannst den QR-Code aus `/afar` auf dem neuen Computer. Er erscheint in der App, die du schon nutzt, auch wenn er ein eigenes Relay und eine eigene Adresse hat. Auch mehrere Handys und Browser pro Computer sind möglich. Auf dem Computer siehst du für jedes Gerät, wann es zuletzt verbunden war. Du kannst die Kopplung auf beiden Seiten aufheben. Nach 30 Tagen ohne Nutzung wird das Gerät automatisch entfernt.
 
 ## Nicht mehr gekoppelt
 

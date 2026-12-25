@@ -36,17 +36,33 @@ export function canReach(relay: string, origin = globalThis.location?.origin ?? 
 export async function checkMove(paired: PairedComputer, relay: string, deviceToken: string, signal?: AbortSignal): Promise<boolean> {
   try {
     if (!canReach(relay)) return false;
-    const info = await fetch(`${relay}/v1/info`, signal ? { signal } : undefined);
-    const said = info.ok ? ((await info.json()) as { afar?: unknown; app?: unknown }) : undefined;
-    if (said?.afar !== 1) return false;
+    const said = await relayInfo(relay, signal);
+    if (said && said.afar !== 1) return false;
     const poll = await fetch(`${relay}/v1/rooms/${paired.room}/poll?wait=0`, {
       headers: { "x-afar-id": paired.deviceId, authorization: `Bearer ${deviceToken}` },
       ...(signal && { signal }),
     });
-    if (poll.ok) noteAppHome(paired.room, relay, typeof said.app === "object" && said.app !== null);
-    return poll.ok;
+    if (!poll.ok) return false;
+    // A relay that kept its info to itself is known by its poll's answer.
+    if (!said) return Array.isArray(((await poll.json()) as { messages?: unknown }).messages);
+    noteAppHome(paired.room, relay, typeof said.app === "object" && said.app !== null);
+    return true;
   } catch {
     return false;
+  }
+}
+
+/**
+ * What the relay says of itself; undefined when it refuses this page's address,
+ * as a computer's own relay does for an app that came from another computer's:
+ * only its room routes answer there.
+ */
+async function relayInfo(relay: string, signal?: AbortSignal): Promise<{ afar?: unknown; app?: unknown } | undefined> {
+  try {
+    const info = await fetch(`${relay}/v1/info`, signal ? { signal } : undefined);
+    return info.ok ? ((await info.json()) as { afar?: unknown; app?: unknown }) : {};
+  } catch {
+    return undefined;
   }
 }
 

@@ -139,7 +139,7 @@ O app acompanha o idioma do celular. Se preferir, escolha um destes idiomas em *
 
 ## Vários computadores e dispositivos
 
-Você pode parear um celular com vários computadores e alternar entre eles na tela inicial. Também pode parear vários celulares e navegadores com um único computador. No computador, a lista de dispositivos mostra quando cada um foi visto pela última vez. Você pode remover um dispositivo por qualquer uma das pontas. O Afar remove automaticamente dispositivos que passam 30 dias sem uso.
+Você pode parear um celular com vários computadores e alternar entre eles na tela inicial. Para adicionar outro, toque em **Parear outro computador** nas configurações do app e escaneie o QR code de `/afar` nesse computador. Ele entra no app que você já usa, mesmo que tenha relay e endereço próprios. Também pode parear vários celulares e navegadores com um único computador. No computador, a lista de dispositivos mostra quando cada um foi visto pela última vez. Você pode remover um dispositivo por qualquer uma das pontas. O Afar remove automaticamente dispositivos que passam 30 dias sem uso.
 
 ## Não está mais pareado
 

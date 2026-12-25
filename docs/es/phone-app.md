@@ -139,7 +139,7 @@ La app usa el idioma de tu teléfono o el que elijas en los ajustes: English, Ti
 
 ## Varias computadoras y dispositivos
 
-Puedes vincular un teléfono a varias computadoras y cambiar de una a otra desde la pantalla de inicio. También puedes vincular varios teléfonos y navegadores a la misma computadora. En la computadora verás cada dispositivo y la última vez que se conectó. Puedes quitarlo desde cualquiera de los dos lados. Los dispositivos que pasan 30 días sin usarse se eliminan automáticamente.
+Puedes vincular un teléfono a varias computadoras y cambiar de una a otra desde la pantalla de inicio. Para añadir otra, toca **Vincular otra computadora** en los ajustes de la app y escanea el código QR de `/afar` en esa computadora. Se suma a la app que ya usas, aunque tenga su propio relay y su propia dirección. También puedes vincular varios teléfonos y navegadores a la misma computadora. En la computadora verás cada dispositivo y la última vez que se conectó. Puedes quitarlo desde cualquiera de los dos lados. Los dispositivos que pasan 30 días sin usarse se eliminan automáticamente.
 
 ## Ya no está emparejado
 

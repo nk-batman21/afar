@@ -7,7 +7,7 @@ import { enableNotifications } from "../app/notifications";
 import { platform } from "../app/platform";
 import { isPlainHttp } from "../model/plain-http";
 import { failureLine, type LockFailure } from "../model/passkey";
-import { afterPairing, chosenLabel, confirmLink, pair, type PairFailure, type PairingLink, type PhonePairState } from "../remote/pairing";
+import { afterPairing, chosenLabel, confirmLink, dropKeptTicket, pair, type PairFailure, type PairingLink, type PhonePairState } from "../remote/pairing";
 import { lockLineVars } from "../ui/LockSettings";
 import { WorkingMark } from "../ui/Mark";
 import { PinSheet } from "../ui/PinSheet";
@@ -49,6 +49,7 @@ export function Pair(props: { link: PairingLink | "expired" }) {
   const enterHome = () => location.replace(afterPairing(state(), location.search));
   const onState = (next: PhonePairState) => {
     setState(next);
+    if (next.step !== "connecting") dropKeptTicket();
     if (next.step === "paired") void canLock().then(can => (can && !isLockOn() ? setAsk("lock") : askNotify()));
   };
   const [name, setName] = createSignal("");
@@ -67,7 +68,7 @@ export function Pair(props: { link: PairingLink | "expired" }) {
   };
 
   onMount(() => {
-    start();
+    onCleanup(whenVisible(start));
     const tick = setInterval(() => setNow(Date.now()), 1000);
     onCleanup(() => clearInterval(tick));
   });
@@ -246,6 +247,23 @@ export function Pair(props: { link: PairingLink | "expired" }) {
       <PinSheet isOpen={isPinOpen()} onClose={() => setPinOpen(false)} onDone={() => { setPinOpen(false); askNotify(); }} />
     </div>
   );
+}
+
+/**
+ * Runs `work` once the page is in view, and returns the stop. A page the browser
+ * loads ahead or as a link's preview must not say hello: the ticket works once,
+ * and the page the person then opens would find it used.
+ */
+function whenVisible(work: () => void): () => void {
+  const look = () => {
+    if (document.visibilityState !== "visible") return;
+    stop();
+    work();
+  };
+  const stop = () => document.removeEventListener("visibilitychange", look);
+  document.addEventListener("visibilitychange", look);
+  look();
+  return stop;
 }
 
 function countdown(expiresAt: number, now: number): string {

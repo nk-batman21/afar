@@ -139,7 +139,7 @@ L’app utilise la langue du téléphone, sauf si vous en choisissez une dans le
 
 ## Plusieurs ordinateurs et appareils
 
-Vous pouvez associer un téléphone à plusieurs ordinateurs et passer de l’un à l’autre depuis l’accueil. Un même ordinateur peut aussi être associé à plusieurs téléphones et navigateurs. L’ordinateur affiche la dernière connexion de chaque appareil. Vous pouvez rompre une association depuis l’un ou l’autre appareil. Un appareil inutilisé pendant 30 jours est retiré automatiquement.
+Vous pouvez associer un téléphone à plusieurs ordinateurs et passer de l’un à l’autre depuis l’accueil. Pour en ajouter un, touchez **Associer un autre ordinateur** dans les paramètres de l’app et scannez le QR code de `/afar` sur cet ordinateur. Il rejoint l’app que vous utilisez déjà, même s’il a son propre relais et sa propre adresse. Un même ordinateur peut aussi être associé à plusieurs téléphones et navigateurs. L’ordinateur affiche la dernière connexion de chaque appareil. Vous pouvez rompre une association depuis l’un ou l’autre appareil. Un appareil inutilisé pendant 30 jours est retiré automatiquement.
 
 ## « N’est plus jumelé »
 

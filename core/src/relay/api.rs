@@ -228,7 +228,9 @@ async fn answer(request: &mut Request<Incoming>, peer: SocketAddr, shared: &Shar
         .map(|v| v.to_str().unwrap_or("").to_owned());
     let let_in = |o: &str| {
         let relay = shared.borrow();
-        relay.allows(o) || (relay.app.is_some() && same_origin(request.headers(), o))
+        relay.allows(o)
+            || (relay.app.is_some() && same_origin(request.headers(), o))
+            || (is_member_route(&path) && is_secure_origin(o))
     };
     let refused = origin.as_deref().is_some_and(|o| !let_in(o));
     if refused {
@@ -238,6 +240,19 @@ async fn answer(request: &mut Request<Incoming>, peer: SocketAddr, shared: &Shar
         .await
         .unwrap_or_else(|refusal| json_reply(refusal.status, &json!({"error": refusal.code})));
     cors(reply, origin.as_deref())
+}
+
+/// Whether the route asks for a member's token or a ticket's one-time id. One
+/// phone app pairs with several computers, each with a relay of its own, so
+/// these answer the app at any https address: no cookie is ever involved, and a
+/// page without the token or the id gets nothing. Making a room and /v1/info
+/// stay with the listed origins. relay/src/index.ts has the same rule.
+fn is_member_route(path: &str) -> bool {
+    ticket_route(path).is_some() || room_route(path).is_some()
+}
+
+fn is_secure_origin(origin: &str) -> bool {
+    origin.starts_with("https://") && super::options::is_origin(origin)
 }
 
 /// Whether `origin` is this relay's own address, as the browser named it in

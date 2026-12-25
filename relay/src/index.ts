@@ -1,6 +1,6 @@
 import { appInfo, sameOrigin, serveApp, type AppInfo } from "./app"
 import type { Attempt } from "./budget"
-import { cors, listedOrigin } from "./cors"
+import { cors, listedOrigin, secureOrigin } from "./cors"
 import { meter, type Env } from "./env"
 import { home } from "./home"
 import { body, failure, hashBytes, json, requireValue } from "./http"
@@ -100,10 +100,22 @@ function roomId(requested: unknown) {
   return requested
 }
 
+const TICKET_ROUTE = /^\/v1\/tickets\/([\w-]{1,128})\/(hello|reply)$/
+const ROOM_ROUTE = /^\/v1\/rooms\/([a-f0-9]{32})\/(ws|devices(?:\/[\w-]{1,128})?|tickets|send|poll|turn)$/
+
+/**
+ * Whether the route asks for a member's token or a ticket's one-time id. One
+ * phone app pairs with several computers, each with a relay of its own, so
+ * these answer the app at any https address: no cookie is ever involved, and a
+ * page without the token or the id gets nothing. Making a room and /v1/info
+ * stay with the listed origins. core/src/relay/api.rs has the same rule.
+ */
+const isMemberRoute = (pathname: string) => TICKET_ROUTE.test(pathname) || ROOM_ROUTE.test(pathname)
+
 async function route(request: Request, env: Env, pathname: string) {
   if (pathname === "/v1/info" && request.method === "GET") return info(env, await appInfo(request, env.ASSETS))
-  const ticket = /^\/v1\/tickets\/([\w-]{1,128})\/(hello|reply)$/.exec(pathname)
-  const roomRoute = /^\/v1\/rooms\/([a-f0-9]{32})\/(ws|devices(?:\/[\w-]{1,128})?|tickets|send|poll|turn)$/.exec(pathname)
+  const ticket = TICKET_ROUTE.exec(pathname)
+  const roomRoute = ROOM_ROUTE.exec(pathname)
   requireValue(pathname === "/v1/rooms" || ticket || roomRoute, 404, "not-found")
   if (request.method === "OPTIONS" && request.headers.has("Origin")) return new Response(null, { status: 204 })
   const isCreate = pathname === "/v1/rooms" && request.method === "POST"
@@ -151,7 +163,7 @@ export default {
     }
     const origin = request.headers.get("origin")
     // The app this relay serves calls it from the relay's own address.
-    if (origin !== null && !listedOrigin(origin, env.ALLOWED_APP_ORIGINS) &&
+    if (origin !== null && !listedOrigin(origin, env.ALLOWED_APP_ORIGINS) && !(isMemberRoute(pathname) && secureOrigin(origin)) &&
       !(sameOrigin(request, origin) && await appInfo(request, env.ASSETS))) {
       return cors(json({ error: "origin-refused" }, 403), null)
     }

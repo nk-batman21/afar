@@ -1,76 +1,19 @@
-// Reading the pairing QR inside the app. On iPhone the system code scanner
+// The camera that reads the pairing QR inside the app. On iPhone the system code scanner
 // opens links in a throwaway browser view whose storage is not Safari's or the
 // Home Screen app's, so keys made there are lost when the person moves on.
 // Scanning from the app keeps the keys where the person will use them.
 
 import { meanLuma } from "./camera-watch";
 
-/** The address fragment a scanned code carries, when it is a pairing link for this app; else undefined. */
-export function pairingFragment(text: string, origin: string): string | undefined {
-  let url: URL;
-  try {
-    url = new URL(text.trim());
-  } catch {
-    return undefined;
-  }
-  if (url.origin !== origin) return undefined;
-  return new URLSearchParams(url.hash.slice(1)).has("ticketId") ? url.hash : undefined;
-}
-
-/**
- * Pairs this browser from a pairing link's fragment, scanned or pasted: the
- * page reloads with it, so pairing runs as when the link is opened, in this
- * browser's own storage (App.tsx reads it once and wipes it).
- */
-export function openPairing(fragment: string): void {
-  location.hash = fragment;
-  location.reload();
-}
-
-/** Reads one frame of the camera: the QR's text, or undefined when none is in view. */
-export type Decode = (video: HTMLVideoElement) => Promise<string | undefined>;
-
-type NativeDetector = { detect(source: CanvasImageSource): Promise<{ rawValue: string }[]> };
-type NativeDetectorClass = {
-  new (options: { formats: string[] }): NativeDetector;
-  getSupportedFormats?: () => Promise<string[]>;
-};
-
-/** Frames are read at most this wide: QR codes on a screen read well, and slow phones keep up. */
-const READ_WIDTH = 640;
-
-/** The browser's own QR reader where it has one (Chrome on Android), else jsQR, fetched only now. */
-export async function qrDecoder(): Promise<Decode> {
-  const Native = (globalThis as { BarcodeDetector?: NativeDetectorClass }).BarcodeDetector;
-  const formats = Native ? await Native.getSupportedFormats?.().catch(() => []) : [];
-  if (Native && formats?.includes("qr_code")) {
-    const detector = new Native({ formats: ["qr_code"] });
-    return async video => (await detector.detect(video).catch(() => []))[0]?.rawValue;
-  }
-  const { default: jsQR } = await import("jsqr");
-  const canvas = document.createElement("canvas");
-  const context = canvas.getContext("2d", { willReadFrequently: true });
-  return async video => {
-    const scale = Math.min(1, READ_WIDTH / Math.max(video.videoWidth, video.videoHeight, 1));
-    const width = Math.round(video.videoWidth * scale);
-    const height = Math.round(video.videoHeight * scale);
-    if (!context || !width || !height) return undefined;
-    canvas.width = width;
-    canvas.height = height;
-    context.drawImage(video, 0, 0, width, height);
-    const frame = context.getImageData(0, 0, width, height);
-    return jsQR(frame.data, width, height, { inversionAttempts: "attemptBoth" })?.data;
-  };
-}
-
 /** Why the camera did not start, as the scan view words it; `insecure`: a page on plain http, where browsers give no camera. */
 export type CameraProblem = "denied" | "missing" | "insecure";
 
 /**
- * The back camera at 720p where it has it: without a size iOS picks 640x480,
- * small for a code across a desk. `ideal` only, so any camera still opens.
+ * The back camera at 1080p where it has it: without a size iOS picks 640x480,
+ * and the pairing code is dense, so it needs the pixels from across a desk
+ * (qr-decoder.ts). `ideal` only, so any camera still opens.
  */
-const CAMERA: MediaTrackConstraints = { facingMode: { ideal: "environment" }, width: { ideal: 1280 }, height: { ideal: 720 } };
+const CAMERA: MediaTrackConstraints = { facingMode: { ideal: "environment" }, width: { ideal: 1920 }, height: { ideal: 1080 } };
 
 /** The back camera, or why there is none to use. */
 export async function openCamera(isSecure = globalThis.isSecureContext ?? true): Promise<MediaStream | CameraProblem> {

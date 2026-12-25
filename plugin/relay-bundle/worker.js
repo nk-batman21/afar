@@ -111,6 +111,9 @@ function listedOrigin(origin, configured = "") {
     return false;
   }
 }
+function secureOrigin(origin) {
+  return origin.startsWith("https://") && listedOrigin(origin, origin);
+}
 function cors(response, origin) {
   const outgoing = new Response(response.body, {
     status: response.status,
@@ -350,7 +353,7 @@ async function turnCredentials(env) {
 }
 
 // ../relay/package.json
-var version = "0.1.0";
+var version = "0.1.1";
 
 // ../relay/src/room.ts
 import { DurableObject } from "cloudflare:workers";
@@ -1359,10 +1362,13 @@ function roomId(requested) {
   requireValue(typeof requested === "string" && /^[a-f0-9]{32}$/.test(requested));
   return requested;
 }
+var TICKET_ROUTE = /^\/v1\/tickets\/([\w-]{1,128})\/(hello|reply)$/;
+var ROOM_ROUTE = /^\/v1\/rooms\/([a-f0-9]{32})\/(ws|devices(?:\/[\w-]{1,128})?|tickets|send|poll|turn)$/;
+var isMemberRoute = (pathname) => TICKET_ROUTE.test(pathname) || ROOM_ROUTE.test(pathname);
 async function route(request, env, pathname) {
   if (pathname === "/v1/info" && request.method === "GET") return info(env, await appInfo(request, env.ASSETS));
-  const ticket = /^\/v1\/tickets\/([\w-]{1,128})\/(hello|reply)$/.exec(pathname);
-  const roomRoute = /^\/v1\/rooms\/([a-f0-9]{32})\/(ws|devices(?:\/[\w-]{1,128})?|tickets|send|poll|turn)$/.exec(pathname);
+  const ticket = TICKET_ROUTE.exec(pathname);
+  const roomRoute = ROOM_ROUTE.exec(pathname);
   requireValue(pathname === "/v1/rooms" || ticket || roomRoute, 404, "not-found");
   if (request.method === "OPTIONS" && request.headers.has("Origin")) return new Response(null, { status: 204 });
   const isCreate = pathname === "/v1/rooms" && request.method === "POST";
@@ -1401,7 +1407,7 @@ var index_default = {
       return pathname === "/" ? home(request, env.ALLOWED_APP_ORIGINS) : json({ error: "not-found" }, 404);
     }
     const origin = request.headers.get("origin");
-    if (origin !== null && !listedOrigin(origin, env.ALLOWED_APP_ORIGINS) && !(sameOrigin(request, origin) && await appInfo(request, env.ASSETS))) {
+    if (origin !== null && !listedOrigin(origin, env.ALLOWED_APP_ORIGINS) && !(isMemberRoute(pathname) && secureOrigin(origin)) && !(sameOrigin(request, origin) && await appInfo(request, env.ASSETS))) {
       return cors(json({ error: "origin-refused" }, 403), null);
     }
     try {

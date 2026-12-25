@@ -3,6 +3,9 @@ import type { ElementTable, RenderElement } from 'claude-code'
 import type { Look } from './look'
 import { qrLines, qrRaster, qrSvg } from './qr'
 
+/** A pairing code is 65 modules a side: any smaller and a phone has to come closer than its camera can focus. */
+const PAGE_SIZE = 320
+
 /**
  * A QR code in the form each surface draws: Raster cells in a terminal,
  * Svg on Desktop, the editor and mobile, half-block text where neither is.
@@ -21,7 +24,7 @@ export function Qr(props: { els: ElementTable; url: string; look: Look; surface?
     const qr = qrRaster(url)
     return <els.Raster key={props.rasterKey ?? 'qr'} columns={qr.columns} rows={qr.rows} cells={qr.cells} />
   }
-  if (!isTerminal && 'Svg' in els) return <els.Svg source={qrSvg(url)} alt={props.alt} width={220} height={220} />
+  if (!isTerminal && 'Svg' in els) return <els.Svg source={qrSvg(url)} alt={props.alt} width={PAGE_SIZE} height={PAGE_SIZE} />
   return (
     <Box flexDirection="column">
       {qrLines(url).map(line => (

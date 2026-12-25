@@ -424,6 +424,25 @@ describe.each(targets)("$name relay", target => {
     expect(native.headers.get("access-control-allow-origin")).toBeNull()
   })
 
+  it("answers a member's routes to the app at any https address, and keeps the rest to the listed ones", async () => {
+    const { base, phone } = await setup(target)
+    const origin = "https://another-computer.example"
+    const poll = await target.fetch(base + "/poll?wait=0", { headers: { origin, authorization: "Bearer " + phone.token, "x-afar-id": phone.id } })
+    expect([poll.status, poll.headers.get("access-control-allow-origin")]).toEqual([200, origin])
+    const stranger = await target.fetch(base + "/poll?wait=0", { headers: { origin } })
+    expect([stranger.status, stranger.headers.get("access-control-allow-origin")]).toEqual([401, origin])
+    const hello = await target.fetch("/v1/tickets/" + "A".repeat(22) + "/hello", { method: "OPTIONS", headers: {
+      origin, "access-control-request-method": "POST", "access-control-request-headers": "content-type",
+    } })
+    expect([hello.status, hello.headers.get("access-control-allow-origin")]).toEqual([204, origin])
+    for (const refused of ["null", "http://another-computer.example", origin + "/"]) {
+      expect((await target.fetch(base + "/poll?wait=0", { headers: { origin: refused } })).status, refused).toBe(403)
+    }
+    for (const path of ["/v1/info", "/v1/rooms", "/v1/nothing"]) {
+      expect((await target.fetch(path, { headers: { origin } })).status, path).toBe(403)
+    }
+  })
+
   // A relay that serves the phone app (app.test.ts, core/src/relay/app.rs)
   // answers paths outside /v1 with the app instead: the home relay does when
   // its build carries web/dist.

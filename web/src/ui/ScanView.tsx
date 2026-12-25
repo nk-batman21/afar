@@ -3,6 +3,8 @@ import { Portal } from "solid-js/web";
 
 import { BlackFrameWatch, REOPEN_WAIT_MS, SAMPLE_EVERY_MS, isBlackSample, type WatchStep } from "../app/camera-watch";
 import { isComputer } from "../app/computer";
+import { canPairHere, openPairing, readPairingLink, type PairingAddress } from "../app/pairing-link";
+import { qrDecoder } from "../app/qr-decoder";
 import {
   HAVE_CURRENT_DATA,
   attachStream,
@@ -10,10 +12,7 @@ import {
   createCameraVideo,
   frameSampler,
   openCamera,
-  openPairing,
-  pairingFragment,
   playCamera,
-  qrDecoder,
   type BlackCameraWayOut,
   type CameraProblem,
 } from "../app/scan";
@@ -22,13 +21,14 @@ import type { MessageKey } from "../i18n/en";
 import { isInstalledApp } from "../remote/persist";
 import { Icon } from "./Icon";
 import { dialogFocus } from "./dialog-focus";
+import { PairElsewhere } from "./PairElsewhere";
 import { PairLinkForm } from "./PairLinkForm";
 import "../styles/scan.css";
 
-type ScanState = "starting" | "paused" | "scanning" | "wrong" | CameraProblem;
+type ScanState = "starting" | "paused" | "scanning" | "wrong" | "found" | "elsewhere" | CameraProblem;
 
 /** A frame every this many ms: quick to catch a code, easy on the battery. */
-const READ_EVERY_MS = 120;
+const READ_EVERY_MS = 100;
 /** How long "not an Afar code" stays up after the camera last saw one. */
 const WRONG_SHOWN_MS = 2_400;
 /** What a camera that stays black says, by the way out that pairs this same app (app/scan.ts). */
@@ -43,21 +43,25 @@ const PROBLEM_TEXT: Record<CameraProblem, MessageKey> = { denied: "scan.denied",
 const stopTracks = (stream: MediaStream | undefined) => stream?.getTracks().forEach(track => track.stop());
 
 /**
- * The camera, full screen, reading the computer's pairing QR. A pairing link
- * for this app reloads the page with it, so pairing runs here, in this
- * browser's own storage; any other code is named as not Afar's and ignored.
+ * The camera, full screen, reading the computer's pairing QR. Any computer's
+ * pairing link reloads the page with it, so pairing runs here, in this
+ * browser's own storage, beside the computers already paired; one whose relay
+ * does not let this app in yet offers its own address instead. Any other code
+ * is named as not Afar's and ignored.
  * A camera that stays black is opened again once, then the person is shown
  * another way to pair.
  */
 export function ScanView(props: { onClose: () => void }) {
   const [state, setState] = createSignal<ScanState>("starting");
   const [isStuck, setStuck] = createSignal(false);
+  const [found, setFound] = createSignal<PairingAddress>();
   const video = createCameraVideo();
   const wayOut = blackCameraWayOut({ userAgent: navigator.userAgent, isInstalled: isInstalledApp() });
   const watch = new BlackFrameWatch();
   let stream: MediaStream | undefined;
   let timer: number | undefined;
   let isDone = false;
+  let isClosed = false;
   /** When the camera was let go to be opened again; undefined while it plays. */
   let restartedAt: number | undefined;
 
@@ -67,10 +71,23 @@ export function ScanView(props: { onClose: () => void }) {
     stopTracks(stream);
   };
   const close = () => {
+    isClosed = true;
     stop();
     props.onClose();
   };
   const isPlaying = () => state() === "scanning" || state() === "wrong";
+
+  /** A computer's code was read: the camera has done its part. */
+  const take = async (link: PairingAddress) => {
+    stop();
+    setStuck(false);
+    setFound(link);
+    setState("found");
+    const isHere = await canPairHere(link);
+    if (isClosed) return;
+    if (isHere) openPairing(link.fragment);
+    else setState("elsewhere");
+  };
 
   /** Plays a newly opened camera; false when the scanner closed meanwhile. */
   const show = async (opened: MediaStream): Promise<boolean> => {
@@ -131,12 +148,8 @@ export function ScanView(props: { onClose: () => void }) {
       }
       const text = isReady ? await decode(video) : undefined;
       if (isDone) return;
-      const fragment = text ? pairingFragment(text, location.origin) : undefined;
-      if (fragment) {
-        stop();
-        openPairing(fragment);
-        return;
-      }
+      const link = text ? readPairingLink(text) : undefined;
+      if (link) return void take(link);
       if (text) {
         wrongUntil = Date.now() + WRONG_SHOWN_MS;
         setState("wrong");
@@ -147,7 +160,10 @@ export function ScanView(props: { onClose: () => void }) {
     };
     void read();
   });
-  onCleanup(stop);
+  onCleanup(() => {
+    isClosed = true;
+    stop();
+  });
 
   const problem = () => {
     const now = state();
@@ -162,17 +178,18 @@ export function ScanView(props: { onClose: () => void }) {
 
   return (
     <Portal>
-      <div class="scan" classList={{ "has-problem": problem() !== undefined }} role="dialog" aria-modal="true" aria-labelledby="scan-title"
+      <div class="scan" classList={{ "has-problem": problem() !== undefined || state() === "elsewhere" }} role="dialog" aria-modal="true" aria-labelledby="scan-title"
         tabIndex={-1} ref={el => dialogFocus(el, close)}>
         {/* Only siblings of the video fade or mask: iOS has left a camera black under such layers. */}
         <div class="scan-backdrop" aria-hidden="true" />
         {video}
         <div class="scan-shade" classList={{ "is-on": state() !== "starting" }} aria-hidden="true" />
-        <div class="scan-frame" classList={{ "is-wrong": state() === "wrong", "is-on": state() !== "starting" }} aria-hidden="true" />
+        <div class="scan-frame" classList={{ "is-wrong": state() === "wrong", "is-found": state() === "found", "is-on": state() !== "starting" }} aria-hidden="true" />
         <Show when={!isStuck()}>
           <p class="scan-hint" aria-live="polite">
             {/* A computer's camera is not "this phone". */}
-            {state() === "wrong" ? t("scan.wrong") : t(isComputer() ? "scan.hintCamera" : "scan.hint")}
+            {state() === "found" ? t("pair.connecting", { computer: found()!.computer })
+              : state() === "wrong" ? t("scan.wrong") : t(isComputer() ? "scan.hintCamera" : "scan.hint")}
           </p>
         </Show>
         <Show when={state() === "paused"}>
@@ -200,6 +217,15 @@ export function ScanView(props: { onClose: () => void }) {
                 <Icon name="caretLeft" size={17} />
                 {t("scan.back")}
               </button>
+            </div>
+          )}
+        </Show>
+        <Show when={state() === "elsewhere" && found()}>
+          {link => (
+            <div class="scan-problem">
+              <span class="scan-problem-icon"><Icon name="laptop" size={26} /></span>
+              <PairElsewhere link={link()} />
+              <button class="ghost" type="button" onClick={close}>{t("scan.back")}</button>
             </div>
           )}
         </Show>

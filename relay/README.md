@@ -39,7 +39,7 @@ The midnight UTC cron reads account-wide TURN egress for the calendar month. Onc
 
 | Worker setting | Kind | Value |
 | --- | --- | --- |
-| `ALLOWED_APP_ORIGINS` | Var | Comma-separated exact HTTP(S) phone origins, including port where applicable. Production defaults to empty. Requests with no Origin can use the API. |
+| `ALLOWED_APP_ORIGINS` | Var | Comma-separated exact HTTP(S) phone origins, including port where applicable, that may make rooms and read `/v1/info`. Production defaults to empty. Ticket and room routes answer any https origin, since each needs a ticket id or a token. Requests with no Origin can use the API. |
 | `RELAY_ACCESS_KEY` | Secret | Optional. When set, only a computer that sends this key creates a room (above). Generate it with `openssl rand -base64 32`. |
 | `TURN_MONTHLY_GB_STOP` | Var | Monthly egress threshold in decimal GB, default 800. |
 | `TURN_ACCOUNT_ID` | Var | Cloudflare account ID containing the TURN key. |

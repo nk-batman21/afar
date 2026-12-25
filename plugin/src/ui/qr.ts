@@ -3,7 +3,9 @@ import { encode, renderSVG, renderUnicodeCompact } from '../vendor/deps.js'
 // The QR is shown on the computer's own screen, so the lowest error
 // correction is enough and keeps the code small: easier to scan from a laptop.
 const ECC = 'L'
+/** In a terminal every module costs room, so the margin is half the standard's; a page has room for all of it. */
 const QUIET = 2
+const PAGE_QUIET = 4
 const BLACK = 0x000000
 const WHITE = 0xffffff
 const UPPER_HALF = 0x2580
@@ -55,7 +57,7 @@ export function qrLines(data: string): string[] {
 
 /** Vector QR for surfaces that draw `Svg` (Desktop, the editor, mobile). */
 export function qrSvg(data: string): string {
-  return renderSVG(data, { ecc: ECC, border: QUIET, pixelSize: 6 })
+  return renderSVG(data, { ecc: ECC, border: PAGE_QUIET, pixelSize: 6 })
 }
 
 function toBase64(bytes: Uint8Array): string {

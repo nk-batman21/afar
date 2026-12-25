@@ -139,7 +139,7 @@ App dùng ngôn ngữ của điện thoại hoặc ngôn ngữ bạn chọn tron
 
 ## Dùng nhiều máy tính và thiết bị
 
-Bạn có thể ghép một điện thoại với nhiều máy tính rồi chuyển máy từ màn hình chính, hoặc ghép nhiều điện thoại và trình duyệt với cùng một máy tính. Máy tính liệt kê từng thiết bị và lần kết nối gần nhất. Bạn có thể gỡ thiết bị từ phía nào cũng được. Thiết bị không dùng trong 30 ngày sẽ tự bị gỡ.
+Bạn có thể ghép một điện thoại với nhiều máy tính rồi chuyển máy từ màn hình chính, hoặc ghép nhiều điện thoại và trình duyệt với cùng một máy tính. Để thêm máy, chạm **Ghép thêm máy tính** trong cài đặt của app rồi quét mã QR từ `/afar` trên máy đó. Máy mới nằm chung trong app bạn đang dùng, kể cả khi máy đó có relay và địa chỉ riêng. Máy tính liệt kê từng thiết bị và lần kết nối gần nhất. Bạn có thể gỡ thiết bị từ phía nào cũng được. Thiết bị không dùng trong 30 ngày sẽ tự bị gỡ.
 
 ## Khi app báo “Không còn ghép đôi”
 

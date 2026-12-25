@@ -49,6 +49,7 @@
 .scan-frame.is-on { transform: none; }
 .scan-frame.is-on::before { border-color: #fff; }
 .scan-frame.is-wrong::before { border-color: var(--warn); }
+.scan-frame.is-found::before { border-color: var(--accent); }
 
 .scan-hint {
   position: absolute; left: 28px; right: 28px; top: calc(50% + min(34vw, 140px) + 20px);

@@ -31,6 +31,17 @@ describe("following a relay move", () => {
     expect(await checkMove(paired, "https://new.example", "fresh")).toBe(false);
   });
 
+  it("moves to a computer's own relay that keeps its info from an app at another address", async () => {
+    let poll: unknown = { messages: [] };
+    vi.stubGlobal("fetch", async (url: string) => {
+      if (url.endsWith("/v1/info")) throw new TypeError("Failed to fetch");
+      return answer(200, poll);
+    });
+    expect(await checkMove(paired, "https://new.example", "fresh")).toBe(true);
+    poll = { hello: true };
+    expect(await checkMove(paired, "https://new.example", "fresh")).toBe(false);
+  });
+
   it("moves to plain http on a private network only from the app that relay serves (docs/private-network.md)", () => {
     // From the hosted https app: mixed content, never.
     expect(canReach("http://10.0.0.5:8080", "https://afar-app.example")).toBe(false);

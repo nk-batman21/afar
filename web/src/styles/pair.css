@@ -168,6 +168,10 @@
 .pair-link { display: flex; gap: 8px; align-items: center; animation: rise 0.3s var(--spring) both; }
 .pair-link .np-input { flex: 1; min-width: 0; font-size: 0.875rem; }
 .pair-here .np-note { padding: 0 2px; }
+/* A computer this app cannot pair with yet: why, and its own address. */
+.pair-elsewhere { display: grid; justify-items: center; gap: 14px; font-size: 0.875rem; line-height: 1.45; text-align: center; }
+.pair-elsewhere .cta { text-decoration: none; }
+.pair-elsewhere p { max-width: 320px; overflow-wrap: anywhere; }
 
 /* A computer window wide enough: the steps on the left, the phone's QR on the right. */
 @media (min-width: 900px) {

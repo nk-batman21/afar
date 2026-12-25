@@ -138,7 +138,7 @@ The app follows your phone's language, or the one you pick in settings: English,
 
 ## Several computers and devices
 
-Pair one phone with several computers and switch between them from the home screen. Pair several phones and browsers with one computer. The computer lists each device with when it was last seen, and you can remove any device from either side. A device unused for 30 days is removed on its own.
+Pair one phone with several computers and switch between them from the home screen. To add one, tap **Pair another computer** in the app's settings and scan the QR code from that computer's `/afar`: it joins the app you already use, even when that computer has its own relay and address. Pair several phones and browsers with one computer. The computer lists each device with when it was last seen, and you can remove any device from either side. A device unused for 30 days is removed on its own.
 
 ## "No longer paired"
 
