@@ -24,24 +24,24 @@ export type CorePin = {
   netSha256?: Partial<Record<CoreTarget, string>>
 }
 
-/** afar-core 0.1.0, pinned from its release's SHA256SUMS. */
+/** afar-core 0.1.1, pinned from its release's SHA256SUMS. */
 export const CORE_RELEASE: CorePin = {
-  version: '0.1.0',
-  baseUrl: 'https://github.com/nk-batman21/afar/releases/download/core-v0.1.0/',
+  version: '0.1.1',
+  baseUrl: 'https://github.com/nk-batman21/afar/releases/download/core-v0.1.1/',
   sha256: {
-    'x86_64-pc-windows-msvc': 'efc8527edffd0df011842bebe99bed8c4790a1d8ebf7f521e590ff4c5062ab07',
-    'aarch64-pc-windows-msvc': '5a23e68ca7c7de28fd1cceb02371bb083cd216630cbd2e736ad86fcea67a40ca',
-    'x86_64-apple-darwin': 'b6ed6b0052c45bbc0b458f022f4fee3c9177cb423ad6265ae6d1a1c4528ade0f',
-    'aarch64-apple-darwin': '97828cb2df97b24b2597d31773ce73ea9c7adb15399fbc5f1a2921e64a6d2c23',
-    'x86_64-unknown-linux-musl': 'ef59b377e10a7654aaba4f009770bfb4b1632708b898ec52da1169020b2eb98e',
-    'aarch64-unknown-linux-musl': '3f34b391536fc2dfe12ad6b7ff0df974c53e3c6c38d5431ca7ccefb51031bf1e',
+    'x86_64-pc-windows-msvc': '56fd80c469041655c38d5442c6686e10bbb6702e5fee5f4c3fd39a0b152bd20d',
+    'aarch64-pc-windows-msvc': '48cd3052324156699f235de77a726196d8d9d4fda2d544016e977b7e54f51ff3',
+    'x86_64-apple-darwin': '2b0f5ff58e5ee0df52a05ce148b83a005b2a7018ecdf2ab33780c400e1744f05',
+    'aarch64-apple-darwin': '26b0e1c50a6256de4201f4c00f3096c8caf18ded5570b4f88e46bcd0d5f141a4',
+    'x86_64-unknown-linux-musl': '387aa95bb30ba10e83aca16a77495dd5329182663f4468c8e5e19bd6e6a58957',
+    'aarch64-unknown-linux-musl': '60a7f6aac44007bc78c9fe6519a27a0269ada45c97fb3c2d6408febfac573dec',
   },
   netSha256: {
-    'x86_64-pc-windows-msvc': 'd2a2e2768c78f8efa5bcd393927d6ae6282646a0af4422848aa6b4156849316e',
-    'aarch64-pc-windows-msvc': 'ff976d7cd72b582cec615beb247e47f6f4598e90d82eef1b05e2e738e367e912',
-    'x86_64-apple-darwin': '4cd9349c601c5fab89d03ef4b57cbe3e99b5260ee7bf7b8977cfe0fd7c950ee6',
-    'aarch64-apple-darwin': 'c2e66bac86746675a2ffbe473291a652238e300bf87c1494bd8d6dd643f0fca9',
-    'x86_64-unknown-linux-musl': '327b48aa542b83a3fa78c1fb4764a9401b0de0ea5cc42d501bace280516bbe3d',
-    'aarch64-unknown-linux-musl': 'dcdf5ca471500d98823cb91f20eb76b81900f4cb5f1c53926048991d12435d63',
+    'x86_64-pc-windows-msvc': '8aa5cc471923459dcbee56ab31a8b463b0bc4f84cbfd6a44019593e4a21dcd96',
+    'aarch64-pc-windows-msvc': 'e3fe05f7045d27ef388d03b28b06c0f45e34c7f447c19b60dc9f8de654cdac45',
+    'x86_64-apple-darwin': '97b7edcb693d6647005b563e5766933dfa025dc61e525d3f0efe1281fbe64599',
+    'aarch64-apple-darwin': '472b504057d0a69fa0d7847a0d9af28d6172a1dde836972f9879da8be152bc0f',
+    'x86_64-unknown-linux-musl': '9e77bbbcfc8f4ca57bbeb42fd3930307a2347f10721f444fc4a4f7264d59d01e',
+    'aarch64-unknown-linux-musl': '1d5871a4553dcc4bb56112617cca17bc1fc5a3eed14fd81a65d91aa8df20a18f',
   },
 }
