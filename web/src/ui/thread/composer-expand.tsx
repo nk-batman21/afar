@@ -1,6 +1,7 @@
 import { Show, createEffect, createSignal, onCleanup, type JSX } from "solid-js";
 
 import { isDesktop } from "../../app/desktop";
+import { keyboardOverlay } from "../../app/keyboard";
 import { t } from "../../i18n";
 import { ComposerDrag } from "./composer-drag";
 import "../../styles/composer-grip.css";
@@ -10,8 +11,6 @@ const ROOM_PX = 12;
 const SETTLE_MS = 260;
 /** How far past fitting its text a field under the finger is a tall editor: room for the buttons under a line. */
 const TALL_PX = 48;
-/** What a keyboard takes at least of the screen's height; a browser's bars take less. */
-const KEYBOARD_PX = 120;
 /** tokens.css's --spring. */
 const SPRING = "cubic-bezier(0.2, 0.9, 0.22, 1.12)";
 
@@ -100,8 +99,7 @@ export function createComposerExpand(opts: {
     screen?.style.setProperty("--composer-view-height", view?.scale === 1 ? `${view.height}px` : "");
     screen?.style.setProperty("--composer-view-top", view?.scale === 1 ? `${view.offsetTop}px` : "");
     // iOS keeps the home bar's inset while the keyboard covers that bar: the box then stood off the keyboard by it.
-    const isKeyboardUp = view?.scale === 1 && document.documentElement.clientHeight - view.height > KEYBOARD_PX;
-    if (isKeyboardUp) screen?.style.setProperty("--safe-bottom", "0px");
+    if (keyboardOverlay().inset > 0) screen?.style.setProperty("--safe-bottom", "0px");
     else screen?.style.removeProperty("--safe-bottom");
     const to = tallest(box);
     box.style.height = `${to}px`;

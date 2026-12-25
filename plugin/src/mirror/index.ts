@@ -15,10 +15,10 @@ import type { Identity } from '../contracts/identity'
 import { engineIsSupported } from '../engine'
 import { createIdentity } from '../identity/index'
 import { pairedPhones, PRESENCE_CHECK_MS } from '../devices/presence'
-import { permissionDialog } from './approvals'
+import { permissionDialog, PHONE_DECLINED } from './approvals'
 import { answerApp } from './app-asks'
 import { answerAsk, asksOpen, NO_HOOK_BUDGET, servePhoneCards, type PhoneMay } from './asks'
-import { engineWaits } from './engine-waits'
+import { engineWaits, STOP_HERE, type Shown } from './engine-waits'
 import { isHost, startHost, stopHost } from './host'
 import { linkDesktopStart } from '../launch/desktop'
 import { HIDDEN, hideHelperSession } from './hidden'
@@ -27,6 +27,7 @@ import { holdEnvRelay } from '../own-relay/follow'
 import { onRelayRestart } from '../own-relay/upgrade'
 import { seenMark, shortenFolder, type Summary } from './registry'
 import { transcriptActivity } from './activity'
+import { openCall } from './open-call'
 import { recoverWork } from './recover'
 import { mirrorSession } from './session'
 import { renamedTo } from './rename'
@@ -238,10 +239,7 @@ async function start($: EngineInterface, state: State, current: number) {
   state.waits?.close()
   const isCovered = () => instance.isWaiting() || asksOpen() > 0
   state.waits = engineWaits((ms, run) => $.clock.after(ms, run), isCovered, (shown, ended) => {
-    if (state.active !== instance) return
-    const asked: Question = { header: 'Claude Code', question: shown.text, options: [], multiSelect: false }
-    void instance.question(permissionDialog($, instance.url, instance.keys, state.deps.identity, NO_HOOK_BUDGET), asked, ended,
-      new AbortController().signal, 'show', shown.isQuiet).catch(() => {})
+    if (state.active === instance) void showWait($, instance, shown, ended, state.deps.identity).catch(() => {})
   })
   state.waits.heard(said)
   state.isWindowless = headless === '1'
@@ -254,6 +252,21 @@ async function start($: EngineInterface, state: State, current: number) {
   if (!state.deps.relayUrl) state.follow = $.clock.every(RELAY_CHECK_MS, () => void followRelay($, state).catch(() => {}))
   state.parked?.cancel()
   state.parked = isSpareFolder(cwd) ? $.clock.every(SPARE_CHECK_MS, () => void leaveSpare($, state).catch(() => {})) : undefined
+}
+
+/**
+ * A wait only the computer can answer, on a card on the phones: what waits, and
+ * for a tool call a Cancel, which stops the turn as the composer's Stop does.
+ * Nothing on it can allow the call.
+ */
+async function showWait($: EngineInterface, instance: ReturnType<typeof mirrorSession>, shown: Shown, ended: Promise<void>,
+  identity: Identity | undefined) {
+  const call = shown.isCall && await openCall($)
+  const question = [shown.text, ...(call ? [call] : []), ...(shown.isCall ? [STOP_HERE] : [])].join('\n\n')
+  const asked: Question = { header: 'Claude Code', question, options: [], multiSelect: false }
+  const said = await instance.question(permissionDialog($, instance.url, instance.keys, identity, NO_HOOK_BUDGET), asked, ended,
+    new AbortController().signal, 'show', shown.isQuiet, shown.isCall)
+  if (said === PHONE_DECLINED) await instance.stopTurn()
 }
 
 /**

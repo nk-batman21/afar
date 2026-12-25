@@ -27,4 +27,11 @@ describe("the project filter's words", () => {
     expect(matchingChoices(choices, "TOO").map(c => c.name)).toEqual(["Tools"]);
     expect(matchingChoices(choices, "code/s").map(c => c.name)).toEqual(["shop-api", "site"]);
   });
+
+  it("puts a name that starts with the search first, then one that holds it, then folders, accents or not", () => {
+    const choices = [choice("code-notes"), choice("site"), choice("my-code"), choice("Dự án")];
+    expect(matchingChoices(choices, "co").map(c => c.name)).toEqual(["code-notes", "my-code", "site", "Dự án"]);
+    expect(matchingChoices(choices, "du an").map(c => c.name)).toEqual(["Dự án"]);
+    expect(matchingChoices(choices, "nothing")).toEqual([]);
+  });
 });

@@ -1,10 +1,10 @@
 /* Bottom sheet: springs up, dims what is behind, follows a downward drag (ui/Sheet.tsx moves it with
    translate, so the open animation's transform and the drag never fight). Nothing behind it moves meanwhile:
    the sheet holds every move that is not its content's own scroll, and the page does not bounce while one is open. */
-.sheet-layer { position: fixed; inset: 0; z-index: 40; display: grid; align-items: end; overscroll-behavior: contain; }
+.sheet-layer { position: fixed; inset: var(--keyboard-top, 0px) 0 var(--keyboard, 0px); z-index: 40; display: grid; align-items: end; overscroll-behavior: contain; }
 html:has(.sheet-layer) { overscroll-behavior: none; }
 .sheet-backdrop {
-  position: absolute; inset: 0; background: var(--scrim); touch-action: none;
+  position: absolute; inset: calc(-1 * var(--keyboard-top, 0px)) 0 calc(-1 * var(--keyboard, 0px)); background: var(--scrim); touch-action: none;
   animation: sheet-fade 0.24s var(--ease) both;
 }
 .sheet {
@@ -17,6 +17,11 @@ html:has(.sheet-layer) { overscroll-behavior: none; }
 }
 /* Nearly the whole screen, for reading a long diff; the thread still peeks above. */
 .sheet.tall { height: 94dvh; max-height: 94dvh; }
+/* The keyboard is up (ui/Sheet.tsx): the sheet stands on it, its top where it was. One with a search keeps that height
+   however few rows match, so the field stays put under the thumb. */
+.is-typing .sheet { max-height: calc(100% - 14dvh); padding-bottom: 6px; }
+.is-typing .sheet:has(.slash-filter) { height: calc(100% - 14dvh); }
+.is-typing .sheet.tall { height: calc(100% - 6dvh); max-height: calc(100% - 6dvh); }
 .sheet-handle { height: 22px; display: grid; place-items: center; cursor: grab; touch-action: none; }
 .sheet-handle i { width: 36px; height: 4px; border-radius: 4px; background: var(--hair-2); }
 /* Its content scrolls by itself, never into the page; a swipe down at its top drags the sheet instead. */

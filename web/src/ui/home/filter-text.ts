@@ -15,8 +15,19 @@ export const othersText = (count: number) => (count === 1 ? t("filter.othersActi
 /** "1 session", "12 sessions". */
 export const sessionsText = (count: number) => (count === 1 ? t("filter.sessionsOne") : t("filter.sessions", { count }));
 
-/** The choices whose name or folder holds the search, as typed. */
+/** Lower case without accents (đ as d), so "du an" finds "Dự án". */
+const folded = (text: string) => text.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[đĐ]/g, "d").toLowerCase();
+
+/**
+ * The choices whose name or folder holds the search, in any case and without its accents: names that start with it,
+ * then names that hold it, then folders. Most projects share the folders above them, which a letter or two matches.
+ */
 export function matchingChoices(choices: readonly FilterChoice[], query: string): readonly FilterChoice[] {
-  const q = query.trim().toLowerCase();
-  return q ? choices.filter(c => `${c.name}\n${c.folder}`.toLowerCase().includes(q)) : choices;
+  const q = folded(query.trim());
+  if (!q) return choices;
+  const rank = (c: FilterChoice) => {
+    const name = folded(c.name);
+    return name.startsWith(q) ? 0 : name.includes(q) ? 1 : folded(c.folder).includes(q) ? 2 : 3;
+  };
+  return [0, 1, 2].flatMap(wanted => choices.filter(c => rank(c) === wanted));
 }

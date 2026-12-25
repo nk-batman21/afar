@@ -6,13 +6,10 @@ import { homeEntries, projectGroups, withScratch, type ProjectGroup } from "../.
 import { filterGroups, filterNeeds, filterTargets, inFilter, otherActive } from "../../model/project-filter";
 import { pinnedFirst } from "../../model/session-actions";
 
-/**
- * The project sections: the folders with a session, as the computer's own list has them, or every project while none
- * has one. A project with none is still offered where a new session starts (`targets`), and stays while it is chosen.
- */
-function sections(groups: readonly ProjectGroup[], isChosen: boolean): ProjectGroup[] {
-  const used = isChosen ? [] : groups.filter(g => g.entries.length > 0);
-  return withScratch(used.length ? used : groups, t("desk.scratchSessions"));
+/** The project sections: the folders with a session first, then the projects with none, each by when it was last used. */
+function sections(groups: readonly ProjectGroup[]): ProjectGroup[] {
+  const used = groups.filter(g => g.entries.length > 0);
+  return withScratch([...used, ...groups.filter(g => !g.entries.length)], t("desk.scratchSessions"));
 }
 
 /**
@@ -36,6 +33,6 @@ export function homeLists() {
   const pinned = () => split().pinned;
   const unpinned = () => split().rest;
   const listedGroups = createMemo(() => sections(pinned().length === 0 ? groups()
-    : filterGroups(unpinned(), remote.projects().projects, remote.projects().home, filter()), filter().length > 0));
+    : filterGroups(unpinned(), remote.projects().projects, remote.projects().home, filter())));
   return { entries, groups, targets, needs, othersActive, pinned, unpinned, listedGroups };
 }

@@ -2,6 +2,7 @@ import { Show, createEffect, createSignal, onCleanup, type JSX } from "solid-js"
 import { Portal } from "solid-js/web";
 
 import { isDesktop } from "../app/desktop";
+import { followKeyboard } from "../app/keyboard";
 import { t } from "../i18n";
 import { Icon } from "./Icon";
 import { dialogFocus } from "./dialog-focus";
@@ -227,6 +228,13 @@ export function Sheet(props: { isOpen: boolean; label: string; onClose: () => vo
     onCleanup(() => el.removeEventListener("touchmove", hold));
   };
 
+  /** Over the keyboard, not under it: a sheet that got short as its search narrowed the list was gone from sight. */
+  const standOnKeyboard = (layer: HTMLDivElement) => onCleanup(followKeyboard(({ inset, top }) => {
+    layer.classList.toggle("is-typing", inset > 0);
+    layer.style.setProperty("--keyboard", `${inset}px`);
+    layer.style.setProperty("--keyboard-top", `${top}px`);
+  }));
+
   // A mouse on a narrow window drags the grabber too; touch has its own listeners above.
   const onPointerDown = (event: PointerEvent) => {
     isAfterDrag = false;
@@ -259,7 +267,7 @@ export function Sheet(props: { isOpen: boolean; label: string; onClose: () => vo
   return (
     <Show when={props.isOpen}>
       <Portal>
-        <div class="sheet-layer" classList={{ "is-desk": isDesktop() }}>
+        <div class="sheet-layer" classList={{ "is-desk": isDesktop() }} ref={standOnKeyboard}>
           <div class="sheet-backdrop" ref={holdBackdrop} onClick={close} />
           <section
             ref={takeTouches}

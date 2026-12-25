@@ -26,7 +26,7 @@ import { forgetDetails } from '../views/step-detail'
 import { AWAY, type AppAsk } from '../views/app-asks'
 import { forgetTasks } from './tasks'
 import { forgetAgents } from './agents'
-import { agentsUpdate, forgetBackground, keepBackground, workingBackground } from './background'
+import { agentsUpdate, forgetBackground, keepBackground, stopTurn, workingBackground } from './background'
 
 /** How often the hub looks for phones unused for 30 days, beside the sweep at session start. */
 const IDLE_SWEEP_MS = 60 * 60 * 1000
@@ -105,6 +105,12 @@ export function mirrorSession($: EngineInterface, identity: Identity, url: strin
   const controls = phoneControls($, () => publishedMode)
   const pushes = quietPushes({ after: (ms, run) => $.clock.after(ms, run) }, note => { if (!ended) transport.push.schedule(note) })
 
+  const backgroundChanged = () => {
+    writer.link.now(agentsUpdate(sessionId))
+    setBackground(workingBackground(sessionId))
+    keepBackground($, sessionId)
+  }
+
   const commands = sessionCommands($, identity, owner, {
     summary: () => summary, turn: rowId => turn.named(rowId), ended: () => ended,
     active: () => { activity = Date.now() }, ping: () => { ping = Date.now() },
@@ -117,11 +123,7 @@ export function mirrorSession($: EngineInterface, identity: Identity, url: strin
     effort: () => effort, setEffort: changeEffort, modelChanged,
     seen,
     retitle: setTitle,
-    backgroundChanged: () => {
-      writer.link.now(agentsUpdate(sessionId))
-      setBackground(workingBackground(sessionId))
-      keepBackground($, sessionId)
-    },
+    backgroundChanged,
     async expireIfIdle(deviceId, pairing) {
       const removed = await expireIfIdle($, identity, relay, deviceId, pairing)
       if (removed) void phonesChanged().catch(() => {})
@@ -505,6 +507,11 @@ export function mirrorSession($: EngineInterface, identity: Identity, url: strin
     },
     /** The answer to such a question while the person is away, as they said on a phone. */
     appRefusal: (asked: AppAsk) => (isAway && asked.isOnlyThere ? AWAY : undefined),
+    /** Ends the running turn, as a phone's Stop does (commands.ts). */
+    async stopTurn() {
+      const turnId = turn.named()
+      if (turnId) await stopTurn($, sessionId, turnId, backgroundChanged)
+    },
     /** The person's next message, from wherever: questions only the computer can allow are asked again. */
     personSpoke() { isAway = false },
     /**

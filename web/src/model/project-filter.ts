@@ -69,23 +69,22 @@ export type FilterChoice = FilterProject & { sessions?: number; usedAt?: number;
 const isLive = (e: HomeEntry) => e.state === "working" || e.state === "waiting" || e.state === "idle";
 
 /**
- * The projects with sessions, as the home list shows them: those the computer lists (an older one does not say how many
- * they hold), the home folder, the folders of sessions it lists no project for, and the chosen ones whatever they hold.
- * All it lists while none has a session. Most recently used first. isLive: a live session working/waiting/idle there.
+ * Every project the computer lists (and the home folder if it has sessions), the folders of sessions it lists no project
+ * for, plus chosen ones it no longer lists: those with sessions first, then the most recently used. isLive: a live
+ * session working/waiting/idle there.
  */
 export function filterChoices(projects: readonly Project[], home: Project | undefined, entries: readonly HomeEntry[],
   filter: ProjectFilter): FilterChoice[] {
   type Listed = FilterProject & { sessions?: number; usedAt?: number };
   const hasEntry = (p: FilterProject) => entries.some(e => inFilter([p], e));
-  const used: Listed[] = projects.filter(p => p.sessions !== 0 || hasEntry(p));
-  if (home && ((home.sessions ?? 0) > 0 || hasEntry(home))) used.push(home);
+  const listed: Listed[] = [...projects];
+  if (home && ((home.sessions ?? 0) > 0 || hasEntry(home))) listed.push(home);
   for (const g of projectGroups(entries, projects, home)) {
     if (!g.path || !g.entries.length) continue;
     // A scratch folder's own name says nothing: its session's title does.
     const name = isScratchFolder(g.path) ? g.entries[0]!.title : g.name;
-    used.push({ path: g.path, folder: g.folder, name });
+    listed.push({ path: g.path, folder: g.folder, name });
   }
-  const listed = used.length ? used : projects;
   const byKey = new Map<string, FilterChoice>();
   const add = (p: FilterProject & { sessions?: number; usedAt?: number }) => {
     const key = placeKey(p.path);
@@ -103,7 +102,9 @@ export function filterChoices(projects: readonly Project[], home: Project | unde
   for (const p of listed) add(p);
   // Chosen once, gone from the computer's list since: still there to untick.
   for (const p of filter) add(p);
-  return [...byKey.values()].sort((a, b) => (b.usedAt ?? 0) - (a.usedAt ?? 0) || a.name.localeCompare(b.name));
+  // An older computer does not say how many it keeps: as one with some.
+  const isUsed = (c: FilterChoice) => c.sessions !== 0 || hasEntry(c);
+  return [...byKey.values()].sort((a, b) => Number(isUsed(b)) - Number(isUsed(a)) || (b.usedAt ?? 0) - (a.usedAt ?? 0) || a.name.localeCompare(b.name));
 }
 
 /** A waiting session for Needs you; `outside` names its project when the filter hides that project. */

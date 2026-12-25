@@ -2,7 +2,9 @@ import type { EngineInterface, On } from 'claude-code'
 import { expect, test } from 'claude-code/testing'
 import type { Identity } from '../src/contracts/identity'
 import { answerApp } from '../src/mirror/app-asks'
-import { DIALOG_WAIT_MS, engineWaits, WAIT_MS, waitText, type Shown } from '../src/mirror/engine-waits'
+import { DIALOG_WAIT_MS, engineWaits, PERMISSION_WAIT_MS, STOP_HERE, WAIT_MS, waitText, type Shown } from '../src/mirror/engine-waits'
+import { openCall } from '../src/mirror/open-call'
+import { PHONE_DECLINED } from '../src/mirror/approvals'
 import { installMirror } from '../src/mirror/index'
 import { registry } from '../src/mirror/registry'
 import { installStream, type StreamContext } from '../src/mirror/stream'
@@ -233,4 +235,41 @@ test("a running mirror puts Claude Code's uncovered wait on the phones, and take
   expect(await deciding()).toBe(true)
   await told({ status: 'busy' })
   expect(await deciding()).toBe(false)
+})
+
+test('auto mode judging a call shows no card; a permission still open past that says which call and offers only to stop the turn', async () => {
+  const clock = handClock()
+  const shown: Shown[] = []
+  const waits = engineWaits(clock.after, () => false, what => { shown.push(what) })
+  // The slowest verdicts seen took 20 s: Claude Code calls that a permission prompt too, and nobody can answer it.
+  waits.heard({ status: 'waiting', waitingFor: 'permission prompt' })
+  await clock.pass(20_000)
+  waits.heard({ status: 'busy' })
+  await clock.pass(PERMISSION_WAIT_MS)
+  expect(shown).toEqual([])
+  waits.heard({ status: 'waiting', waitingFor: 'permission prompt' })
+  await clock.pass(PERMISSION_WAIT_MS)
+  expect(shown).toEqual([{ text: waitText('permission prompt', undefined), isQuiet: false, isCall: true }])
+  waits.close()
+
+  const use = (id: string, command: string, more: object = {}) => ({ tool_use_id: id, tool: 'Bash', input: { command }, ...more })
+  const reads = (messages: object[]) => ({ session: { version: async () => ({ version: '2.1.335' }), messages: async () => messages } }) as unknown as EngineInterface
+  const answered = { role: 'assistant', text: '', toolUses: [use('a', 'npm test', { result: {}, text: 'ok' }), use('b', 'npm publish')] }
+  expect(await openCall(reads([{ role: 'user', text: 'Ship it', toolUses: [] }, answered]))).toBe('Run npm publish')
+  expect(await openCall(reads([]))).toBe(undefined)
+})
+
+test("a phone's Cancel on a waiting call stops the turn, and nothing it sends can allow the call", async () => {
+  const f = mirrored()
+  const asked = { header: 'Claude Code', question: STOP_HERE, options: [], multiSelect: false }
+  const answer = f.session.question(f.dialog, asked, deferred().promise, new AbortController().signal, 'show', false, true)
+  await settle()
+  expect(f.cards[0]?.choices.map(choice => choice.choiceId)).toEqual(['decline'])
+  f.phoneAnswers('iphone', 'Yes')
+  await settle()
+  expect(await f.row()).toEqual([['waiting', true]])
+  f.phoneAnswers('iphone', '', 'decline')
+  expect(await answer).toBe(PHONE_DECLINED)
+  // With no turn running there is nothing to stop.
+  await f.session.stopTurn()
 })

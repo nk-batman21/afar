@@ -353,7 +353,7 @@ async function turnCredentials(env) {
 }
 
 // ../relay/package.json
-var version = "0.1.2";
+var version = "0.1.3";
 
 // ../relay/src/room.ts
 import { DurableObject } from "cloudflare:workers";
