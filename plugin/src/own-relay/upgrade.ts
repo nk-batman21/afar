@@ -103,7 +103,7 @@ export function onRelayRestart(tell: (() => boolean) | undefined): void {
 async function programsNow($: EngineInterface): Promise<string> {
   const [core, net] = await Promise.all([namedHelper($).catch(() => undefined), namedNet($).catch(() => undefined)])
   const found = await Promise.all([core, net].map(path => (path ? foundAs($, path) : undefined)))
-  return [CORE_RELEASE, ...found].join(';')
+  return [CORE_RELEASE.version, ...found].join(';')
 }
 
 /**

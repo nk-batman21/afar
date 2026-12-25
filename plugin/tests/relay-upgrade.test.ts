@@ -547,6 +547,19 @@ test('a hot reload of Afar starts no update: the process looked once already', a
   expect(await updateRelayHereOnce(c.$, false)).toBe(false)
 })
 
+test('a hot reload onto an Afar that pins another release looks again, as does one after a build that kept no version', async () => {
+  const c = computer()
+  const checked = { plugin: 'afar', key: 'relayChecked' } as const
+  expect(await updateRelayHereOnce(c.$, false)).toBe(true)
+  const { value } = await c.$.state.get(checked) as { value: string }
+  expect(value.split(';')[0]).toBe(CORE_RELEASE.version)
+  for (const earlier of [value.replace(CORE_RELEASE.version, '0.0.1'), '[object Object];;']) {
+    await c.$.state.set(checked, earlier)
+    expect(await updateRelayHereOnce(c.$, false)).toBe(true)
+    expect(await updateRelayHereOnce(c.$, false)).toBe(false)
+  }
+})
+
 test('a hot reload after a rebuild at AFAR_CORE_BIN looks again, once, as does one after an older Afar looked', async () => {
   const c = computer({ env: { AFAR_CORE_BIN: BUILD }, files: { [BUILD]: 'core one' } })
   expect(await updateRelayHereOnce(c.$, false)).toBe(true)
