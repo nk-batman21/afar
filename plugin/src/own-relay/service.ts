@@ -263,16 +263,20 @@ async function stopRelay($: EngineInterface, plan: RelayPlan): Promise<void> {
 
 /**
  * Puts a program's copy in the relay's folder, kept when it is the same
- * bytes, and notes what it was copied from (COPIES_KEY). The service was
+ * bytes (but on a Mac), and notes what it was copied from (COPIES_KEY). The service was
  * stopped first; a copy Windows still holds is tried again for a few seconds.
  */
 export async function placeCopy($: EngineInterface, plan: RelayPlan, which: keyof Copies, from: string, to: string): Promise<boolean> {
-  if (!(await sameFiles($, from, to))) {
-    for (let tries = 1; !(await copyFile($, from, to)); tries++) {
+  // On a Mac the same bytes can still be a file macOS refuses to run (below), so setting it up again always renews it.
+  if ((plan.os === 'mac' && from !== to) || !(await sameFiles($, from, to))) {
+    // Never written over in place: launchctl returns while the old program still exits, and macOS then kills every later
+    // start of a file changed under a running one (its signature no longer holds). A renamed one is a new file.
+    const part = plan.os === 'windows' ? to : to + '.new'
+    for (let tries = 1; !(await copyFile($, from, part)); tries++) {
       if (tries >= PLACE_TRIES) return false
       await $.clock.sleep(1000)
     }
-    if (plan.os !== 'windows' && (await exitCode($, ['chmod', '700', to])) !== 0) return false
+    if (part !== to && ((await exitCode($, ['chmod', '700', part])) !== 0 || (await exitCode($, ['mv', '-f', part, to])) !== 0)) return false
   }
   // The copy started again as it is (upgrade.ts, when an update failed) says nothing new about where it came from.
   if (from === to) return true

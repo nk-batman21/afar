@@ -239,7 +239,7 @@ test('each OS starts the node with the relay\'s machinery, and removal stops it'
   const apple = machine()
   expect(await installNetService(apple.$, mac, '/data/bin/afar-net')).toBe('started')
   expect(apple.writes.get('/Users/me & co/Library/LaunchAgents/dev.afar.net.plist')).toBe(netAgent(mac))
-  expect(apple.runs.some(run => run.argv[0] === 'chmod' && run.argv[2] === '/Users/me & co/.claude/afar-relay/afar-net')).toBe(true)
+  expect(apple.runs.some(run => run.argv[0] === 'chmod' && run.argv[2] === '/Users/me & co/.claude/afar-relay/afar-net.new')).toBe(true)
 
   const penguin = machine()
   expect(await installNetService(penguin.$, linux, '/data/bin/afar-net')).toBe('started')
@@ -296,7 +296,7 @@ test('with no Tailscale app, a yes runs the relay and the built-in node, shows i
   // A node AFAR_NET_BIN names, which no pin checks, is the computer's yes alone: the phones only show it.
   expect(c.phones).toEqual(['show'])
   expect(said).toMatchObject({ isMoved: true, text: expect.stringContaining(`Afar now uses ${BASE}.`) })
-  expect(c.copies).toEqual([['/opt/afar/afar-core', FOLDER + '/afar-core'], ['/opt/afar/afar-net', NET]])
+  expect(c.copies).toEqual([['/opt/afar/afar-core', FOLDER + '/afar-core.new'], ['/opt/afar/afar-net', NET + '.new']])
   expect(c.writes.get('/home/me/.config/systemd/user/afar-net.service')).toBe(netUnit(linux))
   expect(shown.filter(Boolean)).toEqual([LOGIN, FUNNEL])
   expect(c.logs.some(line => line.includes(LOGIN))).toBe(true)

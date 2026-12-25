@@ -173,7 +173,10 @@ test('macOS writes the LaunchAgent and loads it again so a new copy starts', asy
     '/Users/me & co/Library/LaunchAgents/dev.afar.relay.plist'])
   // macOS refuses the load while it still takes the old one down, so it is tried again.
   expect(script(m.runs.find(run => script(run).includes('launchctl bootstrap'))!)).toMatch(/bootout .*until launchctl bootstrap .*sleep/)
-  expect(m.runs.some(run => run.argv[0] === 'chmod' && run.argv[2] === '/Users/me & co/.claude/afar-relay/afar-core')).toBe(true)
+  expect(m.runs.some(run => run.argv[0] === 'chmod' && run.argv[2] === '/Users/me & co/.claude/afar-relay/afar-core.new')).toBe(true)
+  // A new file takes the running program's name, never its place: macOS kills a program whose file was written over.
+  expect(m.copies).toEqual([[mac.helper, '/Users/me & co/.claude/afar-relay/afar-core.new']])
+  expect(m.runs.map(run => run.argv)).toContainEqual(['mv', '-f', '/Users/me & co/.claude/afar-relay/afar-core.new', '/Users/me & co/.claude/afar-relay/afar-core'])
 })
 
 test('macOS loads a relay an earlier update left stopped, and leaves one it still has', async () => {
@@ -253,7 +256,7 @@ test('with Tailscale signed in, a yes sets the relay up here, makes the room thr
   expect(steps).toEqual(['Starting the relay on this computer…', 'Publishing it with Tailscale Funnel…',
     `Waiting for ${address} to answer…`, 'Moving your phones to the relay on this computer…'])
   expect(c.asked[0]).toContain(address)
-  expect(c.copies).toEqual([['/opt/afar/afar-core', '/home/me/.claude/afar-relay/afar-core']])
+  expect(c.copies).toEqual([['/opt/afar/afar-core', '/home/me/.claude/afar-relay/afar-core.new']])
   expect(c.writes.get('/home/me/.config/systemd/user/afar-relay.service')).toContain('"--port" "8788"')
   // The room is made on this computer's own port under the id the phone knows, never through Funnel.
   const made = c.requests.filter(r => r.url.endsWith('/v1/rooms'))

@@ -6,7 +6,7 @@ import { mirroredQuestion, type PhoneMay } from '../src/mirror/asks'
 import { HERE_KEY } from '../src/own-relay/home'
 import { netAgent, netUnit } from '../src/own-relay/net-service'
 import {
-  COPIES_KEY, COPY_SHA256_KEY, relayAgent, relaySettings, relayUnit, windowsRelaySettings, type RelayPlan,
+  COPIES_KEY, COPY_SHA256_KEY, placeCopy, relayAgent, relaySettings, relayUnit, windowsRelaySettings, type RelayPlan,
 } from '../src/own-relay/service'
 import {
   CALM_MS, DECLINED_KEY, DOWN_MS, HANDED_NOW, LEASE_KEY, LEASE_MS, lastUpdate, newPathQuestion, NOT_HERE, NOW_KEY, onRelayRestart,
@@ -115,6 +115,7 @@ function computer(options: Options = {}) {
     process: {
       run: async (argv: readonly string[], init?: { env?: Record<string, string> }) => {
         ran.push({ argv: [...argv], ...(init?.env && { env: init.env }) })
+        if (argv[0] === 'mv') { files.set(argv[3]!, files.get(argv[2]!)!); files.delete(argv[2]!) }
         return argv[0] === 'uname' ? { ...ok, stdout: 'Linux\n' } : ok
       },
     },
@@ -165,7 +166,7 @@ test('a pinned helper that differs from the copy replaces it and starts the rela
   const line = await updateRelayHere(c.$, { canAsk: false, ...runs(c, PINNED, 'new core') })
   expect(line).toBe('Updated the relay on this computer to afar-core 0.2.0.')
   expect(c.logged).toEqual([line])
-  expect(c.copies).toEqual([[PINNED, CORE]])
+  expect(c.copies).toEqual([[PINNED, CORE + '.new']])
   expect(c.files.get(CORE)).toBe('new core')
   // Stopped before the copy (Windows locks a running program's file), started after it.
   const stop = c.ran.findIndex(r => r.argv.join(' ') === 'systemctl --user stop afar-relay.service')
@@ -308,6 +309,15 @@ test('a copy the stopped program still holds is tried again; one never replaced 
   expect(restarts(stuck)).toEqual(['afar-relay.service'])
 })
 
+test('setting it up again on a Mac renews a copy with the same bytes, which macOS may refuse to run; elsewhere it stays', async () => {
+  for (const os of ['mac', 'linux'] as const) {
+    const c = computer({ files: { [PINNED]: 'old core' } })
+    expect(await placeCopy(c.$, { ...linux, os }, 'core', PINNED, CORE)).toBe(true)
+    expect(c.copies).toEqual(os === 'mac' ? [[PINNED, CORE + '.new']] : [])
+    expect([c.files.get(CORE), c.files.has(CORE + '.new')]).toEqual(['old core', false])
+  }
+})
+
 test("the built-in node's copy is brought up beside the relay's, on the relay's port", async () => {
   const c = computer({ files: { [NET]: 'old net', [NET_UNIT_FILE]: netUnit(linux) } })
   await setUp(c)
@@ -319,7 +329,7 @@ test("the built-in node's copy is brought up beside the relay's, on the relay's 
     },
   })
   expect(line).toBe(`Updated the relay on this computer to afar-net ${CORE_RELEASE.version}.`)
-  expect(c.copies).toEqual([['/data/bin/afar-net', NET]])
+  expect(c.copies).toEqual([['/data/bin/afar-net', NET + '.new']])
   expect(c.files.get(NET_UNIT_FILE)).toBe(netUnit(linux))
   expect(restarts(c)).toEqual(['afar-net.service'])
   expect(await c.$.store.get(COPIES_KEY)).toEqual({ core: PINNED, net: '/data/bin/afar-net' })
@@ -632,7 +642,7 @@ test('an update keeps the relay data: the rooms in its data folder are never tou
   await setUp(c)
   expect(await updateRelayHere(c.$, { canAsk: false, ...runs(c, PINNED, 'new core') })).toBe(UPDATED)
   // Only the program was copied over; every file under data holds what it held.
-  expect(c.copies).toEqual([[PINNED, CORE]])
+  expect(c.copies).toEqual([[PINNED, CORE + '.new']])
   for (const [path, text] of Object.entries(rooms)) expect(c.files.get(path)).toBe(text)
   const unit = c.files.get(RELAY_UNIT_FILE)!
   expect(unit).toContain(`"--data" "${FOLDER}/data"`)
