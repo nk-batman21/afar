@@ -2,10 +2,10 @@ import type { EngineInterface } from 'claude-code'
 import type { Message } from '../vendor/deps.js'
 import { hiddenIds } from '../mirror/hidden'
 import { registry, shortenFolder } from '../mirror/registry'
-import { withoutPriors } from './desktop-priors'
+import { asDesktopLists } from './desktop-priors'
 import { headlessIds } from './headless'
 import { isPlainAbsolute, isTrustedPath, normalPath, pathKey, projectOf, shownPath } from './places'
-import { claudeHome, recordedFolders, type ClaudeHome } from './projects'
+import { claudeHome, ranIn, recordedFolders, type ClaudeHome, type Recorded } from './projects'
 import { RUNNING_MS } from './resume'
 import { indexed, refreshIndex, type Indexed, type Refresh } from './transcript-index'
 
@@ -91,17 +91,16 @@ async function listed($: EngineInterface, where: ClaudeHome, m: ConversationsGet
     const isActive = !shown.isOpen && known !== undefined && !known.has(e.sessionId) && now - e.usedAt < RUNNING_MS
     return [isActive ? { ...shown, isActive } : shown]
   })
-  return answer(m, pageOf(rows ? await withoutPriors($, where, refresh, all) : all, m))
+  return answer(m, pageOf(rows ? await asDesktopLists($, where, refresh, all) : all, m))
 }
 
 /**
- * As the phone lists it: under the project of the folder it ran in (a worktree's project, projectOf), else of the one
- * Claude Code's settings name for its transcript folder. A resume reads where it ran from the transcript itself.
+ * As the phone lists it: under the project of the folder it was started in (ranIn; a worktree's project, projectOf).
+ * A resume reads where it ran from the transcript itself.
  */
-function shownAs(e: Indexed, where: ClaudeHome, recorded: { trusted: Set<string>; byTranscripts: Map<string, string> },
+function shownAs(e: Indexed, where: ClaudeHome, recorded: Recorded,
   liveTitle: string | undefined): Conversation | undefined {
-  const parts = e.file.split(where.separator)
-  const cwd = e.cwd ?? recorded.byTranscripts.get(parts[parts.length - 2] ?? '')
+  const cwd = ranIn(e, where, recorded)
   if (!cwd) return undefined
   const path = isPlainAbsolute(cwd, where.isWindows) ? normalPath(cwd, where.isWindows) : undefined
   const project = path && shownPath(projectOf(path, where.isWindows))

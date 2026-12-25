@@ -41,7 +41,8 @@ import { continueOn } from '../accounts/continue'
 import { accountsList, listProfiles } from '../accounts/profiles'
 import { accountRoots } from '../accounts/roots'
 import { changeClosed, changeLive, deleteOpen, type Reply } from '../manage'
-import { archivedList, keptArchived } from '../manage/archived'
+import { archivedList } from '../manage/archived'
+import { keptArchived } from '../manage/kept-archived'
 import { knownOffer, offerNow, updateFromPhone } from '../update/index'
 
 type Session = {

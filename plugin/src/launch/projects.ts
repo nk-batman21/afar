@@ -2,21 +2,30 @@ import type { EngineInterface } from 'claude-code'
 import type { Project } from '../vendor/deps.js'
 import { host } from '../compat/host'
 import { shortenFolder } from '../mirror/registry'
+import { keptArchived } from '../manage/kept-archived'
+import { hiddenIds } from '../mirror/hidden'
+import { desktopArchived } from './desktop-priors'
+import { headlessIds } from './headless'
 import { rememberedPlaces } from './remembered'
 import { knownIndex, newestActivity, type Indexed } from './transcript-index'
 import {
-  isInside, isRoot, isTrustedPath, likelyParents, normalPath, pathKey, projectOf, shownPath, transcriptFolderName, type ProjectEntry,
+  isInside, isPlainAbsolute, isRoot, isScratchFolder, isSpareFolder, isTrustedPath, likelyParents, normalPath, pathKey, projectOf, shownPath,
+  transcriptFolderName, type ProjectEntry,
 } from './places'
 
 // The folders a phone may open a new session in: the projects Claude Code has
 // run in or trusted under this session's profile, read from its own settings
-// file, and those a phone started a session in (launch/remembered.ts), still on
+// file, those a listed conversation ran in, which that file may not hold (a
+// session Claude Desktop started there leaves no entry), and those a phone started a session in (launch/remembered.ts), still on
 // the computer, newest first, and the folders that hold them for a new project.
 
 /** How many projects the phone lists. */
 const MOST = 30
 /** How many recorded folders are looked at; a settings file can hold hundreds. */
 const LOOKED_AT = 200
+
+/** The folders Claude Code recorded: trusted ones by key, and each by its transcript folder's name. */
+export type Recorded = { trusted: Set<string>; byTranscripts: Map<string, string> }
 
 type Settings = { projects?: Record<string, { hasTrustDialogAccepted?: unknown } | undefined> }
 
@@ -40,7 +49,7 @@ type ProjectUse = { usedAt?: number; sessions: number }
 type Found = ProjectEntry & { sessions?: number }
 
 /** A transcript file as listed: its size and time, by which the index tells whether it changed since it was read. */
-type TranscriptFile = { file: string; size: number; usedAt: number }
+type TranscriptFile = { sessionId: string; file: string; size: number; usedAt: number }
 
 export async function claudeHome($: EngineInterface): Promise<ClaudeHome | undefined> {
   const [{ temp, separator, isWindows }, configDir, home, profile] = await Promise.all([
@@ -85,6 +94,16 @@ export async function projectPlaces($: EngineInterface): Promise<Places> {
       if (!spellings.has(projectKey)) spellings.set(projectKey, [project])
     }
   }
+  const index = await knownIndex($, where).catch(() => new Map<string, Indexed>())
+  const unlisted = await unlistedIds($, where)
+  const recordedAs = recordedIn(settings, where)
+  for (const e of index.values()) {
+    const ran = !e.title || unlisted.has(e.sessionId) ? undefined : ranIn(e, where, recordedAs)
+    if (!ran || !isPlainAbsolute(ran, isWindows)) continue
+    const project = projectOf(ran, isWindows)
+    const key = pathKey(project, isWindows)
+    if (!spellings.has(key)) spellings.set(key, [project])
+  }
   const temp = normalPath(where.temp, isWindows)
   const home = where.home && pathKey(where.home, isWindows)
   // Those started from a phone are looked at whatever else Claude Code recorded since, dated by that start.
@@ -97,14 +116,14 @@ export async function projectPlaces($: EngineInterface): Promise<Places> {
   ].filter(([first]) => {
     const path = normalPath(first!, isWindows)
     // Throwaway folders under the OS temp folder are not projects to come back to. Nor is the
-    // home folder: Claude Code asks about it at every start, and keeps no yes for it.
-    return !isRoot(path, isWindows) && path !== temp && !isInside(path, temp, isWindows) && pathKey(path, isWindows) !== home
+    // home folder: Claude Code asks about it at every start, and keeps no yes for it. Nor one
+    // Claude Code or Claude Desktop made for a single session.
+    return !isSpareFolder(path) && !isScratchFolder(path) && !isRoot(path, isWindows) && path !== temp && !isInside(path, temp, isWindows) && pathKey(path, isWindows) !== home
   })
-  const index = await knownIndex($, where).catch(() => new Map<string, Indexed>())
   const found = await Promise.all(candidates.map(async (names): Promise<Found | undefined> => {
     const path = normalPath(names[0]!, isWindows)
     if (!(await isFolder($, path))) return undefined
-    const use = await projectUse($, where, names, [...worktrees.get(pathKey(path, isWindows))?.values() ?? []], index)
+    const use = await projectUse($, where, names, [...worktrees.get(pathKey(path, isWindows))?.values() ?? []], index, unlisted)
     const usedAt = Math.max(use.usedAt ?? 0, remembered.get(pathKey(path, isWindows))?.at ?? 0)
     return { path, ...(usedAt > 0 && { usedAt }), sessions: use.sessions }
   }))
@@ -147,25 +166,59 @@ export async function knownFolder($: EngineInterface, where: ClaudeHome, path: s
  * `isTrustedPath` looks folders up in), and each by the name of its transcript
  * folder, for a transcript that does not say where it ran.
  */
-export async function recordedFolders($: EngineInterface, where: ClaudeHome): Promise<{ trusted: Set<string>; byTranscripts: Map<string, string> }> {
-  const projects = (await readSettings($, where.settingsFile)).projects ?? {}
+export async function recordedFolders($: EngineInterface, where: ClaudeHome): Promise<Recorded> {
+  return recordedIn(await readSettings($, where.settingsFile), where)
+}
+
+function recordedIn({ projects = {} }: Settings, where: ClaudeHome): Recorded {
   const names = Object.keys(projects).filter(Boolean)
   return {
     trusted: new Set(names.filter(name => projects[name]?.hasTrustDialogAccepted === true).map(name => pathKey(name, where.isWindows))),
-    byTranscripts: new Map(names.map(name => [transcriptFolderName(name), name])),
+    byTranscripts: new Map([...(where.home ? [where.home] : []), ...names].map(name => [transcriptsKey(name, where), name])),
   }
+}
+
+/** How a project's transcript folder compares: Windows ignores case. */
+function transcriptsKey(path: string, where: ClaudeHome): string {
+  const name = transcriptFolderName(path)
+  return where.isWindows ? name.toLowerCase() : name
+}
+
+/**
+ * The folder a conversation belongs to, as Claude Code files it: the one its
+ * transcript is kept for. The rows read can name another, where a shell `cd`
+ * had taken it by then; that one stands only where Claude Code's settings do
+ * not say which folder the transcript's is.
+ */
+export function ranIn(e: Indexed, where: ClaudeHome, recorded: Recorded): string | undefined {
+  const parts = e.file.split(where.separator)
+  const kept = transcriptsKey(parts[parts.length - 2] ?? '', where)
+  if (e.cwd && transcriptsKey(e.cwd, where) === kept) return e.cwd
+  return recorded.byTranscripts.get(kept) ?? e.cwd
+}
+
+/** The conversations a phone's list leaves out: hidden, archived in Afar or in Claude Desktop, or run by a script. */
+async function unlistedIds($: EngineInterface, where: ClaudeHome): Promise<ReadonlySet<string>> {
+  const none = () => new Set<string>()
+  const [hidden, archived, inDesktop, headless, index] = await Promise.all([
+    hiddenIds($).catch(none), keptArchived($).catch(() => ({})), desktopArchived($, where), headlessIds($).catch(none),
+    knownIndex($, where).catch(() => new Map<string, Indexed>()),
+  ])
+  const scripts = [...index.values()].filter(e => e.entrypoint?.startsWith('sdk-') && !headless.has(e.sessionId)).map(e => e.sessionId)
+  return new Set([...hidden, ...Object.keys(archived), ...inDesktop, ...scripts])
 }
 
 /**
  * The home folder as the phone names a place: never listed as a project, as
  * Claude Code keeps no yes for it, but a session opens there with no window
  * (`canOpen`, launch/headless.ts), after the person's yes on the phone each time.
- * With how many conversations Claude Code keeps for it, as a project.
+ * With how many conversations a phone lists there, as a project.
  */
 export async function homePlace($: EngineInterface, where: ClaudeHome): Promise<Project | undefined> {
   if (!where.home) return undefined
   const path = normalPath(where.home, where.isWindows)
-  const sessions = (await projectTranscripts($, where, [where.home])).length
+  const [files, unlisted] = await Promise.all([projectTranscripts($, where, [where.home]), unlistedIds($, where)])
+  const sessions = files.filter(f => !unlisted.has(f.sessionId)).length
   return { path, folder: shortenFolder(path, where.home), name: lastName(path, where.isWindows), canOpen: true, sessions }
 }
 
@@ -175,14 +228,14 @@ export async function isFolder($: EngineInterface, path: string): Promise<boolea
 
 /**
  * When a conversation in the project last had real activity, its newest
- * `.jsonl`'s prompt or answer, and how many conversations it keeps there and in its worktrees.
+ * `.jsonl`'s prompt or answer, and how many conversations a phone lists there and in its worktrees.
  */
 async function projectUse($: EngineInterface, where: ClaudeHome, names: readonly string[], worktrees: readonly string[][],
-  index: ReadonlyMap<string, Indexed>): Promise<ProjectUse> {
+  index: ReadonlyMap<string, Indexed>, unlisted: ReadonlySet<string>): Promise<ProjectUse> {
   const files = (await Promise.all([names, ...worktrees].map(of => projectTranscripts($, where, of)))).flat()
   // The newest conversation's activity dates the project, not its file's time, which a restart moves.
   const usedAt = files.length ? await newestActivity($, index, files) : undefined
-  return { ...(usedAt && { usedAt }), sessions: files.length }
+  return { ...(usedAt && { usedAt }), sessions: files.filter(f => !unlisted.has(f.sessionId)).length }
 }
 
 /** The `.jsonl` files Claude Code keeps for a project, under the first of its spellings that holds any. */
@@ -191,7 +244,7 @@ async function projectTranscripts($: EngineInterface, where: ClaudeHome, names: 
     const folder = where.config + where.separator + 'projects' + where.separator + transcriptFolderName(name)
     // Whole milliseconds: file systems give fractions, and the phone takes only whole numbers.
     const files = (await $.fs.list(folder).catch(() => [])).flatMap(entry => entry.kind === 'file' && entry.name.endsWith('.jsonl')
-      ? [{ file: folder + where.separator + entry.name, size: entry.size ?? 0, usedAt: Math.floor(entry.mtimeMs ?? 0) }] : [])
+      ? [{ sessionId: entry.name.slice(0, -'.jsonl'.length), file: folder + where.separator + entry.name, size: entry.size ?? 0, usedAt: Math.floor(entry.mtimeMs ?? 0) }] : [])
     // Every spelling names the same transcript folder on a file system that ignores case.
     if (files.length) return files
   }

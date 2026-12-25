@@ -42,6 +42,11 @@ describe("homeEntries", () => {
     expect(entries.map(e => [e.id, e.state, e.path])).toEqual([["new", "idle", undefined], ["c", "idle", "/h/code/shop"]]);
   });
 
+  it("leaves out a session Claude Code parked before anyone asked for one", () => {
+    const parked = [session("spare", "idle", "~/.claude/spares/spare-Ab12Cd", 9), session("win", "ended", "~\\.claude\\spares\\spare-Ab12Cd", 8)];
+    expect(homeEntries([...parked, session("mine", "idle", "~/code/spares", 1)], []).map(e => e.id)).toEqual(["mine"]);
+  });
+
   it("marks one a Claude Code without Afar may run as active, and an open one as live, whatever else it says", () => {
     const entries = homeEntries([session("live", "idle", "~", 9)], [
       conversation("run", "Receipts", "~", 8, { isActive: true }), conversation("open", "Photos", "~", 7, { isOpen: true, isActive: true }),

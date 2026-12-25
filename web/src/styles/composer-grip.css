@@ -25,8 +25,19 @@
   margin-top: var(--composer-view-top, 0px);
 }
 .composer.is-expanded, .start-pill.is-expanded { border-radius: 22px; }
+/* A tall editor: the text over the box's whole width, the round buttons at its foot under the last line. They lie over
+   the field's own padding, so the box keeps one height as they move there. */
+.composer.is-tall textarea, .start-pill.is-tall textarea { padding: 14px 11px 52px; }
+.composer.is-tall > .composer-more, .start-pill.is-tall > .composer-more, .start-pill.is-tall > .start-plus {
+  position: absolute; z-index: 1; left: 5px; bottom: 5px;
+}
+.composer.is-tall > .send, .start-pill.is-tall > .start-send { position: absolute; z-index: 1; right: 5px; bottom: 5px; }
+/* The thread has no room left: a sliver of a line and the way to the newest message would run into the header. */
+.screen:has(.composer.is-expanded) > .thread-list { visibility: hidden; }
+.screen:has(.composer.is-expanded) .new-pill-wrap { display: none; }
 /* The New session field draws its own placeholder, centred on one line: grown, it stays on the first line. */
 .start-pill.is-expanded .start-placeholder, .start-pill.is-growing .start-placeholder { align-items: flex-start; padding-top: 10px; }
+.start-pill.is-tall .start-placeholder { padding: 14px 11px 0; }
 
 @media (prefers-reduced-motion: reduce) {
   .composer-grip i { transition: none; }

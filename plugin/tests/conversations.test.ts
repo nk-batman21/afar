@@ -438,3 +438,27 @@ test('a project only ever opened through a worktree is listed as the project, wi
     .toEqual(['/h/.claude/worktrees', '/h/x/.claude/Worktrees/a', '/.claude/worktrees/a'])
   expect([shownPath('d:/x'), shownPath('/d:/x'), shownPath('d:')]).toEqual(['D:/x', '/d:/x', 'D:'])
 })
+
+test('a conversation stays in the project it was started in, whatever folder a shell went to', async () => {
+  const ELSEWHERE = '/work/elsewhere'
+  const listed = async (pc: ReturnType<typeof fakeComputer>) => (await conversationsList(pc.$)).conversations.map(c => c.path)
+  const moved = { sessionId: id(1), minutes: 1, text: transcript(asked(ELSEWHERE, 'Fix the cart')) }
+  expect(await listed(computer([{ ...moved, cwd: SHOP }]))).toEqual([SHOP])
+  expect(await listed(computer([{ ...moved, cwd: HOME }]))).toEqual([HOME])
+  // A folder Claude Code never recorded: what the rows say is all there is.
+  expect(await listed(computer([{ ...moved, cwd: '/work/unknown' }]))).toEqual([ELSEWHERE])
+})
+
+test('a project Claude Code recorded no entry for is listed by its conversations, but not a scratch or spare folder', async () => {
+  const SCRATCH = HOME + '/Claude/scratch-workspaces/a/b/scratch-2026-01-02-c'
+  const SPARE = HOME + '/.claude/spares/spare-Ab12Cd'
+  const kept = [SHOP, SCRATCH, SPARE].map((cwd, i) => ({ sessionId: id(i + 1), cwd, minutes: 1, text: transcript(asked(cwd, 'Fix the cart')) }))
+  const pc = computer(kept)
+  for (const { cwd } of kept) pc.put(cwd + '/a.txt', '', NOW)
+  pc.put(HOME + '/.claude.json', JSON.stringify({ projects: { [SCRATCH]: { hasTrustDialogAccepted: true } } }), NOW)
+  await conversationsList(pc.$)
+  expect((await projectsList(pc.$)).projects.map(p => [p.path, p.sessions, p.isTrusted])).toEqual([[SHOP, 1, false]])
+  // Hidden from phones, its conversation no longer makes the folder a project.
+  await pc.$.store.set('mirror.hidden.' + id(1), true)
+  expect((await projectsList(pc.$)).projects).toEqual([])
+})

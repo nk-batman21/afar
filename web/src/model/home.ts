@@ -93,6 +93,9 @@ function fromSession(s: Session): HomeEntry {
   };
 }
 
+/** Parked by Claude Code before anyone asked for a session, in a folder of its own: nobody's yet. */
+const isSpare = (s: Session) => /[\\/]spares[\\/]spare-[^\\/]+$/.test(s.folder);
+
 /**
  * Every session the phone knows of: the computer's conversations, each one a live
  * session has taken from that session (its state, its title once it has one), and
@@ -122,7 +125,7 @@ export function homeEntries(sessions: readonly Session[], conversations: readonl
       ...(c.isDesktop && { isDesktop: true }),
     });
   }
-  for (const s of sessions) if (!entries.has(s.id)) entries.set(s.id, fromSession(s));
+  for (const s of sessions) if (!entries.has(s.id) && !isSpare(s)) entries.set(s.id, fromSession(s));
   return [...entries.values()].sort((a, b) => b.usedAt - a.usedAt);
 }
 
@@ -154,13 +157,20 @@ function groupKey(folder: string, isWindows: boolean): string {
     ? folder.replace(/\\/g, "/").replace(/\/+$/, "").toLowerCase() : folder;
 }
 
-// Desktop scratch folders have no shared launch target. Only combine them in the sidebar.
+/** A folder Claude Desktop made for one session started with no project. */
+export const isScratchFolder = (folder: string) => /[\\/]scratch-workspaces[\\/][^\\/]+[\\/][^\\/]+[\\/]scratch-[^\\/]+$/i.test(folder);
+
+/** The project sections of a sidebar: the folders with a session in them. */
 export function sidebarGroups(entries: readonly HomeEntry[], projects: readonly Project[], home: Project | undefined, scratchName: string): ProjectGroup[] {
-  const groups = projectGroups(entries, projects, home).filter(g => g.entries.length > 0);
+  return withScratch(projectGroups(entries, projects, home).filter(g => g.entries.length > 0), scratchName);
+}
+
+/** The groups with Desktop's scratch folders as one, which has no folder to start a session in. */
+export function withScratch(groups: readonly ProjectGroup[], scratchName: string): ProjectGroup[] {
   const result: ProjectGroup[] = [];
   let scratch: ProjectGroup | undefined;
   for (const g of groups) {
-    if (!/[\\/]scratch-workspaces[\\/][^\\/]+[\\/][^\\/]+[\\/]scratch-[^\\/]+$/i.test(g.path ?? g.folder)) {
+    if (!isScratchFolder(g.path ?? g.folder)) {
       result.push(g);
       continue;
     }

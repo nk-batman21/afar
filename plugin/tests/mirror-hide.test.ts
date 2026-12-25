@@ -1,6 +1,6 @@
 import type { EngineInterface, On } from 'claude-code'
 import { expect, test } from 'claude-code/testing'
-import { installMirror, isHidden } from '../src/mirror/index'
+import { installMirror, isHidden, SPARE_CHECK_MS } from '../src/mirror/index'
 import { localStore } from './mirror-store'
 import { fakeComputer } from './accounts-fakes'
 import type { Identity } from '../src/contracts/identity'
@@ -22,6 +22,8 @@ test('hide a helper from history without hiding an inherited user session', asyn
   expect(await welcomeSession($, 'user')).toBe('user')
   expect([...(await hiddenIds($))]).toEqual(['helper'])
 })
+
+declare const setTimeout: (run: () => void, ms: number) => unknown
 
 type Run = (h: EngineInterface, e: { command: string; args: string }, next: (e: object) => Promise<object>) => Promise<{ text?: string }>
 
@@ -58,6 +60,28 @@ function mirrorFixture($: EngineInterface) {
   const fire = (name: string, e: object) => hooks.get(name)!($, e, async () => ({}))
   return { fire, timers, identity }
 }
+
+test('a session parked in a spare folder is listed once it is taken to a project, under the folder it was started in', async () => {
+  const { $ } = fakeComputer({ version: '2.1.335' })
+  const id = await $.session.id()
+  const { fire, timers } = mirrorFixture($)
+  const SPARE = '/home/me/.claude/spares/spare-Ab12Cd'
+  let cwd = SPARE, root = SPARE
+  Object.assign($.session, { info: async () => ({ state: { status: 'idle' } }), cwd: async () => cwd, root: async () => root })
+  await fire('classic.SessionStart', { session_id: id, source: 'startup' })
+  const book = registry($)
+  // It holds the link for the computer, so it is a member, but phones have no session to see.
+  expect([(await book.read()).length, await book.list()]).toEqual([1, []])
+  const look = timers.get(SPARE_CHECK_MS)!
+  look()
+  for (let i = 0; i < 300; i++) await Promise.resolve()
+  expect(await book.list()).toEqual([])
+  cwd = '/work/shop/web'
+  root = '/work/shop'
+  look()
+  for (let i = 0; i < 200 && !(await book.list()).length; i++) await new Promise<void>(done => { setTimeout(done, 1) })
+  expect((await book.list()).map(s => [s.sessionId, s.folder])).toEqual([[id, '/work/shop']])
+})
 
 test('a phone rename survives hiding and showing the same session after its earlier title', async () => {
   const { $ } = fakeComputer({ version: '2.1.335' })

@@ -129,7 +129,7 @@ export function StartComposer(props: {
       <Show when={props.attachments}>{attachments => <div class="start-trays"><AttachmentTrays attachments={attachments()} /></div>}</Show>
       <form
         class="start-pill"
-        classList={{ "is-expanded": expand.isExpanded(), "is-growing": expand.isGrowing() }}
+        classList={{ "is-expanded": expand.isExpanded(), "is-growing": expand.isGrowing(), "is-tall": expand.isTall() }}
         onSubmit={e => {
           e.preventDefault();
           send();

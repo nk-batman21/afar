@@ -1,9 +1,19 @@
 import { createMemo } from "solid-js";
 
 import { remote } from "../../app/remote";
-import { homeEntries, projectGroups } from "../../model/home";
+import { t } from "../../i18n";
+import { homeEntries, projectGroups, withScratch, type ProjectGroup } from "../../model/home";
 import { filterGroups, filterNeeds, filterTargets, inFilter, otherActive } from "../../model/project-filter";
 import { pinnedFirst } from "../../model/session-actions";
+
+/**
+ * The project sections: the folders with a session, as the computer's own list has them, or every project while none
+ * has one. A project with none is still offered where a new session starts (`targets`), and stays while it is chosen.
+ */
+function sections(groups: readonly ProjectGroup[], isChosen: boolean): ProjectGroup[] {
+  const used = isChosen ? [] : groups.filter(g => g.entries.length > 0);
+  return withScratch(used.length ? used : groups, t("desk.scratchSessions"));
+}
 
 /**
  * Every session on the shown computer inside the project filter, its project folders, and where a new session can
@@ -25,7 +35,7 @@ export function homeLists() {
   const split = createMemo(() => pinnedFirst(entries(), remote.pins()));
   const pinned = () => split().pinned;
   const unpinned = () => split().rest;
-  const listedGroups = createMemo(() => (pinned().length === 0 ? groups()
-    : filterGroups(unpinned(), remote.projects().projects, remote.projects().home, filter())));
+  const listedGroups = createMemo(() => sections(pinned().length === 0 ? groups()
+    : filterGroups(unpinned(), remote.projects().projects, remote.projects().home, filter()), filter().length > 0));
   return { entries, groups, targets, needs, othersActive, pinned, unpinned, listedGroups };
 }

@@ -110,6 +110,18 @@ describe("filterChoices", () => {
     expect(withHome.map(c => [c.name, c.isChosen])).toEqual([["me", false], ["site", false], ["tools", false], ["shop", false], ["gone", true]]);
     expect(filterChoices(projects, home, [entry("w", "waiting", "~", 5)], []).find(c => c.path === home.path)?.isLive).toBe(true);
   });
+
+  it("lists the projects sessions ran in, those the computer listed none for too, and not the ones with none", () => {
+    const listed: Project[] = [{ ...shop, usedAt: 30, sessions: 0 }, { ...site, usedAt: 20, sessions: 1 }];
+    const scratch = "/h/Claude/scratch-workspaces/a/b/scratch-2026-01-02-c";
+    const entries = [entry("a", "idle", "~/code/tools", 25, tools.path), entry("Set up", "closed", scratch, 5, scratch)];
+    expect(filterChoices(listed, home, entries, []).map(c => [c.name, c.path, c.isLive ?? false])).toEqual([
+      ["tools", tools.path, true], ["site", site.path, false], ["Set up", scratch, false],
+    ]);
+    expect(filterChoices(listed, home, entries, [shop]).map(c => c.name)).toContain("shop");
+    // A computer with no session yet: every project it knows.
+    expect(filterChoices([listed[0]!], home, [], []).map(c => c.name)).toEqual(["shop"]);
+  });
 });
 
 describe("the home lists with a filter", () => {

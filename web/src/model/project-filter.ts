@@ -1,7 +1,7 @@
 import { PATHS_MOST } from "@afar/protocol";
 
 import { sessionName } from "./folder-name";
-import { projectFolder, projectGroups, startTargets, type HomeEntry, type ProjectGroup, type StartTarget } from "./home";
+import { isScratchFolder, projectFolder, projectGroups, startTargets, type HomeEntry, type ProjectGroup, type StartTarget } from "./home";
 import type { Project } from "./types";
 
 // The project filter: the person narrows the phone's lists to one or a few project
@@ -69,13 +69,23 @@ export type FilterChoice = FilterProject & { sessions?: number; usedAt?: number;
 const isLive = (e: HomeEntry) => e.state === "working" || e.state === "waiting" || e.state === "idle";
 
 /**
- * Every project the computer lists (and the home folder if it has sessions), plus chosen ones it no longer lists;
- * most recently used first. isLive: a live session working/waiting/idle there.
+ * The projects with sessions, as the home list shows them: those the computer lists (an older one does not say how many
+ * they hold), the home folder, the folders of sessions it lists no project for, and the chosen ones whatever they hold.
+ * All it lists while none has a session. Most recently used first. isLive: a live session working/waiting/idle there.
  */
 export function filterChoices(projects: readonly Project[], home: Project | undefined, entries: readonly HomeEntry[],
   filter: ProjectFilter): FilterChoice[] {
-  const listed: (FilterProject & { sessions?: number; usedAt?: number })[] = [...projects];
-  if (home && ((home.sessions ?? 0) > 0 || entries.some(e => inFilter([home], e)))) listed.push(home);
+  type Listed = FilterProject & { sessions?: number; usedAt?: number };
+  const hasEntry = (p: FilterProject) => entries.some(e => inFilter([p], e));
+  const used: Listed[] = projects.filter(p => p.sessions !== 0 || hasEntry(p));
+  if (home && ((home.sessions ?? 0) > 0 || hasEntry(home))) used.push(home);
+  for (const g of projectGroups(entries, projects, home)) {
+    if (!g.path || !g.entries.length) continue;
+    // A scratch folder's own name says nothing: its session's title does.
+    const name = isScratchFolder(g.path) ? g.entries[0]!.title : g.name;
+    used.push({ path: g.path, folder: g.folder, name });
+  }
+  const listed = used.length ? used : projects;
   const byKey = new Map<string, FilterChoice>();
   const add = (p: FilterProject & { sessions?: number; usedAt?: number }) => {
     const key = placeKey(p.path);

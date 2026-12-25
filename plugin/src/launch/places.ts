@@ -26,6 +26,16 @@ export function projectOf(path: string, isWindows: boolean): string {
   return found ? normalPath(found[1]!, isWindows) : p
 }
 
+/** A folder Claude Code parks a session in before anyone has asked for one, under its own folder: no project of a person's. */
+export function isSpareFolder(path: string): boolean {
+  return /[\\/]spares[\\/]spare-[^\\/]+[\\/]?$/.test(path)
+}
+
+/** A folder Claude Desktop makes for one session started with no project. */
+export function isScratchFolder(path: string): boolean {
+  return /[\\/]scratch-workspaces[\\/][^\\/]+[\\/][^\\/]+[\\/]scratch-[^\\/]+$/i.test(path)
+}
+
 export function pathKey(path: string, isWindows: boolean): string {
   const p = normalPath(path, isWindows)
   return isWindows ? p.toLowerCase() : p

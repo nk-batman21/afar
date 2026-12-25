@@ -3,6 +3,7 @@ import { versionedStore } from '../compat/store'
 import type { ArchivedSession, Message } from '../vendor/deps.js'
 import { desktopIdIn } from '../launch/desktop'
 import { hostKind } from '../launch/route'
+import { KEPT_KEY, asKept } from './kept-archived'
 import { DESKTOP_LIST, QUICK_MS, callWaiting, entriesIn, timeOf } from './desktop-tools'
 
 // Claude Desktop's archived sessions, for a device's Archived list
@@ -23,16 +24,7 @@ export const ARCHIVED_MOST = 200
 const LISTED_MOST = 500
 const TITLE_MOST = 200
 
-const KEPT_KEY = 'manage.archived'
 const KEPT_MOST = 500
-type Kept = Record<string, string>
-const asKept = (value: unknown): Kept => value && typeof value === 'object' && !Array.isArray(value) ? value as Kept : {}
-
-/** The sessions Afar archived: Claude Code's id to Desktop's ('' where Desktop's was not known). */
-export async function keptArchived($: EngineInterface): Promise<Kept> {
-  const kept = await $.store.get(KEPT_KEY).catch(() => undefined)
-  return asKept(kept)
-}
 
 /** Notes an archive or restore, returning the restored transcript ids grouped by Desktop id after the write succeeds. */
 export async function noteArchived($: EngineInterface,

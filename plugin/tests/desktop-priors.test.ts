@@ -69,3 +69,15 @@ test('another organization, a large file or a terminal host leaves Desktop metad
     expect(pc.touched.filter(t => t.path.startsWith(DATA))).toEqual([])
   }
 })
+
+test('a conversation archived in Desktop leaves the list with its older ids, and comes back restored; one open now stays', async () => {
+  const pc = computer()
+  pc.put(FILE, JSON.stringify({ ...record, isArchived: true }))
+  expect(await pc.ids()).toEqual([])
+  forgetIndexes()
+  pc.put(FILE, JSON.stringify({ ...record, isArchived: false }))
+  expect(await pc.ids()).toEqual([NEW])
+  const open = computer([NEW])
+  open.put(FILE, JSON.stringify({ ...record, isArchived: true }))
+  expect(await open.ids()).toEqual([NEW])
+})

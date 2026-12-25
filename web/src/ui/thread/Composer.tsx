@@ -325,7 +325,7 @@ export function Composer(props: {
       <AttachmentTrays attachments={attachments} sending={sending()} />
       <form
         class="composer"
-        classList={{ "is-expanded": expand.isExpanded(), "is-growing": expand.isGrowing() }}
+        classList={{ "is-expanded": expand.isExpanded(), "is-growing": expand.isGrowing(), "is-tall": expand.isTall() }}
         onSubmit={e => {
           e.preventDefault();
           send();

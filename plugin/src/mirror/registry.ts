@@ -1,7 +1,7 @@
 import type { EngineInterface } from 'claude-code'
 import type { Message } from '../vendor/deps.js'
 import { versionedStore } from '../compat/store'
-import { shownPath } from '../launch/places'
+import { isSpareFolder, shownPath } from '../launch/places'
 import { BUILD_ID } from '../build'
 
 export type Summary = Extract<Message, { type: 'session.update' }>['session']
@@ -174,7 +174,8 @@ export async function noteSeen($: EngineInterface, sessionId: string, at: number
 }
 
 function listOf(members: Member[]): Summary[] {
-  return members.map(m => (m.endedAt === undefined ? m.summary : { ...m.summary, status: 'ended' }))
+  // A session parked before anyone asked for one is nobody's yet, though it may hold the link for the computer.
+  return members.filter(m => !isSpareFolder(m.summary.folder ?? '')).map(m => (m.endedAt === undefined ? m.summary : { ...m.summary, status: 'ended' }))
 }
 
 export function shortenFolder(path: string, home?: string) {

@@ -8,6 +8,10 @@ import "../../styles/composer-grip.css";
 /** Room kept between the grown box and the screen's bar. */
 const ROOM_PX = 12;
 const SETTLE_MS = 260;
+/** How far past fitting its text a field under the finger is a tall editor: room for the buttons under a line. */
+const TALL_PX = 48;
+/** What a keyboard takes at least of the screen's height; a browser's bars take less. */
+const KEYBOARD_PX = 120;
 /** tokens.css's --spring. */
 const SPRING = "cubic-bezier(0.2, 0.9, 0.22, 1.12)";
 
@@ -22,6 +26,8 @@ export interface ComposerExpand {
   isExpanded: () => boolean;
   /** Under the finger: the field follows it, with no cap of its own. */
   isGrowing: () => boolean;
+  /** Taller than its first lines, grown or on the way: the text takes the box's whole width, the buttons its foot. */
+  isTall: () => boolean;
   /** Back to fitting the text, as a send does (it fits the text even when not grown). */
   collapse: () => void;
   /** The grabber on the box's top edge, on a phone. */
@@ -45,16 +51,20 @@ export function createComposerExpand(opts: {
 }): ComposerExpand {
   const [isExpanded, setExpanded] = createSignal(false);
   const [isGrowing, setGrowing] = createSignal(false);
+  const [isTall, setTall] = createSignal(false);
   const drag = new ComposerDrag();
   let min = 0;
   let max = 0;
 
-  /** The field's height when it only fits its text. */
+  /** The field's height when it only fits its text, beside the buttons. */
   const fitted = (box: HTMLTextAreaElement) => {
     const was = box.style.height;
+    const wasTall = isTall();
+    setTall(false);
     box.style.height = "";
     const height = Math.min(box.scrollHeight, opts.cap());
     box.style.height = was;
+    setTall(wasTall);
     return height;
   };
 
@@ -89,6 +99,10 @@ export function createComposerExpand(opts: {
     // so the header and bottom controls both stay visible. Let the browser handle pinch zoom.
     screen?.style.setProperty("--composer-view-height", view?.scale === 1 ? `${view.height}px` : "");
     screen?.style.setProperty("--composer-view-top", view?.scale === 1 ? `${view.offsetTop}px` : "");
+    // iOS keeps the home bar's inset while the keyboard covers that bar: the box then stood off the keyboard by it.
+    const isKeyboardUp = view?.scale === 1 && document.documentElement.clientHeight - view.height > KEYBOARD_PX;
+    if (isKeyboardUp) screen?.style.setProperty("--safe-bottom", "0px");
+    else screen?.style.removeProperty("--safe-bottom");
     const to = tallest(box);
     box.style.height = `${to}px`;
     return to;
@@ -102,6 +116,7 @@ export function createComposerExpand(opts: {
   const expand = (box: HTMLTextAreaElement) => {
     const from = box.offsetHeight;
     setExpanded(true);
+    setTall(true);
     const to = fitExpanded(box);
     settle(box, from, to);
     box.focus({ preventScroll: true });
@@ -112,6 +127,7 @@ export function createComposerExpand(opts: {
     if (!isExpanded() || !box) return opts.refit();
     const from = box.offsetHeight;
     setExpanded(false);
+    setTall(false);
     opts.refit();
     settle(box, from, box.offsetHeight);
   };
@@ -148,6 +164,7 @@ export function createComposerExpand(opts: {
       removeEventListener("resize", scheduleFit);
       screen?.style.removeProperty("--composer-view-height");
       screen?.style.removeProperty("--composer-view-top");
+      screen?.style.removeProperty("--safe-bottom");
     });
   });
 
@@ -166,7 +183,9 @@ export function createComposerExpand(opts: {
   const onMove = (event: PointerEvent) => {
     const box = opts.field();
     if (!isGrowing() || !box) return;
-    box.style.height = `${drag.move(event.clientY, event.timeStamp, min, max)}px`;
+    const height = drag.move(event.clientY, event.timeStamp, min, max);
+    setTall(height > min + TALL_PX);
+    box.style.height = `${height}px`;
   };
   const onUp = (event: PointerEvent) => {
     const box = opts.field();
@@ -177,12 +196,14 @@ export function createComposerExpand(opts: {
     if (isGoingUp) return expand(box);
     const from = box.offsetHeight;
     setExpanded(false);
+    setTall(false);
     opts.refit();
     settle(box, from, box.offsetHeight);
   };
   const onCancel = () => {
     if (!isGrowing()) return;
     setGrowing(false);
+    setTall(isExpanded());
     const box = opts.field();
     if (box && isExpanded()) fitExpanded(box);
     else opts.refit();
@@ -213,5 +234,5 @@ export function createComposerExpand(opts: {
     </Show>
   );
 
-  return { isExpanded, isGrowing, collapse, Grip };
+  return { isExpanded, isGrowing, isTall, collapse, Grip };
 }

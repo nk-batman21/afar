@@ -56,12 +56,47 @@ async function lastSent(page, text) {
   assert.equal(await sent(page).last().textContent(), text);
 }
 
+/** Grown into a tall editor, the text starts at the box's edge, the buttons sit at its foot, and nothing runs into the header. */
+async function tallEditor(page) {
+  const input = box(page);
+  await input.fill("a line");
+  await page.locator(".thread-list").evaluate(list => { list.scrollTop = 0; });
+  const pill = page.locator(".new-pill");
+  await pill.waitFor();
+  const placed = () => page.evaluate(() => {
+    const rect = selector => document.querySelector(selector).getBoundingClientRect();
+    const [box, field, plus, send, header] = [".composer", ".composer textarea", ".composer-plus", ".composer .send", ".screen > header"].map(rect);
+    const style = getComputedStyle(document.querySelector(".composer textarea"));
+    return { text: field.left + parseFloat(style.paddingLeft) - box.left, textFoot: field.bottom - parseFloat(style.paddingBottom),
+      height: box.height, top: box.top, headerFoot: header.bottom, plus: [plus.left - box.left, box.bottom - plus.bottom, plus.top],
+      send: [box.right - send.right, box.bottom - send.bottom], window: innerHeight };
+  });
+  const before = await placed();
+  await action(page, "Make the message box taller").focus();
+  await page.keyboard.press("Enter");
+  await page.waitForFunction(() => document.querySelector(".composer.is-expanded") && !document.querySelector(".composer textarea").getAnimations().length);
+  const tall = await placed();
+  assert.ok(tall.height > tall.window * 0.5 && tall.top >= tall.headerFoot, JSON.stringify(tall));
+  assert.ok(tall.text < 20 && before.text > 40, JSON.stringify({ before, tall }));
+  assert.ok(tall.textFoot <= tall.plus[2], JSON.stringify(tall));
+  for (const [i, gap] of [...tall.plus.slice(0, 2), ...tall.send].entries()) assert.ok(Math.abs(gap - [...before.plus.slice(0, 2), ...before.send][i]) < 1);
+  assert.ok(await pill.isHidden());
+  await action(page, "Make the message box smaller").focus();
+  await page.keyboard.press("Enter");
+  await page.waitForFunction(() => !document.querySelector(".composer.is-expanded") && !document.querySelector(".composer textarea").getAnimations().length);
+  const after = await placed();
+  assert.deepEqual([after.height, after.text], [before.height, before.text]);
+  assert.ok(await pill.isVisible());
+  await input.fill("");
+}
+
 export async function run({ browser, origin }) {
   await withPage(browser, origin, phone, thread, async page => {
     const input = box(page);
     await sent(page).last().waitFor();
     assert.equal(await input.getAttribute("enterkeyhint"), "enter");
     await slash(page);
+    await tallEditor(page);
     await input.tap();
     await input.fill("line one");
     await input.press("Enter");

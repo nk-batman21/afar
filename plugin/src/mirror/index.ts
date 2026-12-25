@@ -4,6 +4,7 @@ import type { PairedPhone } from '../../types'
 import { sessionAccount, sessionEmail } from '../accounts/index'
 import { terminalEnded } from '../manage/terminal-exit'
 import { noteEnvironment } from '../launch/environments'
+import { isSpareFolder } from '../launch/places'
 import { sessionEnvironment, startsInDesktop, type Environment } from '../launch/route'
 import { features } from '../compat/features'
 import { recentRows, sessionFacts } from '../compat/session'
@@ -47,6 +48,8 @@ type State = {
   initializing?: Promise<void>
   /** Looks for another relay chosen with `/afar relay`, here or in another terminal. */
   follow?: { cancel(): void }
+  /** Parked in a spare folder: looks for the project Claude Code takes it to (leaveSpare). */
+  parked?: { cancel(): void }
   checkedHelper?: boolean
   generation: number
   titles: Map<string, string>
@@ -190,8 +193,8 @@ async function start($: EngineInterface, state: State, current: number) {
     return
   }
   const heard = state.toldCount
-  const [id, info, cwd, surface, config, home, profile, reply, engine, account, headless, alsoVisible, beat, environment] = await Promise.all([
-    $.session.id(), sessionFacts($), $.session.cwd(), $.session.surface(), loadConfig($),
+  const [id, info, cwd, root, surface, config, home, profile, reply, engine, account, headless, alsoVisible, beat, environment] = await Promise.all([
+    $.session.id(), sessionFacts($), $.session.cwd(), projectRoot($), $.session.surface(), loadConfig($),
     $.env.get('HOME'), $.env.get('USERPROFILE'), lastReply($), features($), sessionAccount($),
     $.env.get('AFAR_HEADLESS').catch(() => undefined), isAlsoVisible($).catch(() => false),
     $.env.get('AFAR_HEADLESS_BEAT').catch(() => undefined), sessionEnvironment($),
@@ -208,7 +211,7 @@ async function start($: EngineInterface, state: State, current: number) {
   // word, heard with no mirror to take it, is the one to start on.
   const said = state.toldCount !== heard ? state.told : info.state
   const instance = mirrorSession($, state.deps.identity ?? createIdentity($), state.deps.relayUrl ?? config.relayUrl, {
-    sessionId: id, title: state.titles.get(id) ?? '', folder: shortenFolder(cwd, home || profile),
+    sessionId: id, title: state.titles.get(id) ?? '', folder: shortenFolder(isSpareFolder(root) ? cwd : root, home || profile),
     surface: surfaceOf(surface, headless, environment),
     ...(reply && { lastReply: reply }),
     // A phone's message waits for the turn to end here, not for the step under way: the phone says so.
@@ -249,6 +252,8 @@ async function start($: EngineInterface, state: State, current: number) {
   void recoverWork($, instance, () => state.active === instance).catch(() => {})
   state.follow?.cancel()
   if (!state.deps.relayUrl) state.follow = $.clock.every(RELAY_CHECK_MS, () => void followRelay($, state).catch(() => {}))
+  state.parked?.cancel()
+  state.parked = isSpareFolder(cwd) ? $.clock.every(SPARE_CHECK_MS, () => void leaveSpare($, state).catch(() => {})) : undefined
 }
 
 /**
@@ -318,6 +323,37 @@ async function followRelay($: EngineInterface, state: State) {
   state.active = undefined
   await active.close(false, true).catch(() => {})
   await ready($, state)
+}
+
+/** How often a parked session looks whether it was taken to a project. */
+export const SPARE_CHECK_MS = 1_500
+
+/**
+ * A session parked in a spare folder was given to the person: its mirror starts
+ * again under the project it now runs in, where phones list it.
+ */
+async function leaveSpare($: EngineInterface, state: State) {
+  const active = state.active
+  if (!active || state.initializing || active.isWaiting() || isSpareFolder(await $.session.cwd()) || active !== state.active) return
+  state.parked?.cancel()
+  state.parked = undefined
+  state.generation++
+  state.active = undefined
+  await active.close(false, true).catch(() => {})
+  await ready($, state)
+}
+
+/**
+ * The folder the session belongs to, as Claude Code's own lists file it: where
+ * it started, or where `/cd` or a worktree move took it. A shell `cd` moves
+ * the working folder alone.
+ */
+async function projectRoot($: EngineInterface): Promise<string> {
+  try {
+    return await $.session.root() || await $.session.cwd()
+  } catch {
+    return $.session.cwd()
+  }
 }
 
 function ready($: EngineInterface, state: State) {
@@ -439,6 +475,8 @@ export function installMirror(on: On, deps: Dependencies = {}) {
   on('session.end', async ($, e, next) => {
     state.follow?.cancel()
     state.follow = undefined
+    state.parked?.cancel()
+    state.parked = undefined
     state.waits?.close()
     state.generation++
     state.initializing = undefined
