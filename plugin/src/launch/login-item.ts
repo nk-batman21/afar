@@ -1,6 +1,6 @@
 import type { EngineInterface } from 'claude-code'
 import { privateFolder } from '../compat/files'
-import { exitCode, host, shell } from '../compat/host'
+import { AGENT_MS, exitCode, host, restartAgent, shell } from '../compat/host'
 import { savedRelay } from '../config'
 import { claudeHome } from './projects'
 import { dropPattern, POSIX_CLEAN } from './terminal'
@@ -472,7 +472,7 @@ async function installOnMac($: EngineInterface, plan: HostPlan, script: string):
   await $.fs.write(plist, launchAgent(plan, script))
   await ownOnly($, plist)
   // Loaded again from the file, so a host already running picks up the new settings.
-  const code = await exitCode($, shell('launchctl bootout "gui/$(id -u)/$1" 2>/dev/null; launchctl bootstrap "gui/$(id -u)" "$2"', MAC_LABEL, plist))
+  const code = await exitCode($, restartAgent(MAC_LABEL, plist), AGENT_MS)
   return code === 0 ? 'started' : 'failed'
 }
 

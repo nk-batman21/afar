@@ -1,7 +1,7 @@
 import type { EngineInterface } from 'claude-code'
 import { fileSha256, MAX_NAMED_BYTES } from '../browser/core-download'
 import { copyFile, privateFolder, sameFiles } from '../compat/files'
-import { exitCode, host, powershell, shell } from '../compat/host'
+import { AGENT_MS, exitCode, host, powershell, restartAgent, shell } from '../compat/host'
 import {
   LINGER_OFF, LINGER_ON, LINGERED, systemdQuote, WINDOWS_OWN_ONLY, WINDOWS_PRIVATE, WINDOWS_REGISTER, windowsStopLoop, windowsStopProgram,
   type Os,
@@ -318,8 +318,14 @@ async function installOnMac($: EngineInterface, plan: RelayPlan): Promise<RelayI
   const plist = macPlist(plan)
   if ((await exitCode($, shell('mkdir -p "$1"', plan.home + '/Library/LaunchAgents'))) !== 0) return 'failed'
   await $.fs.write(plist, relayAgent(plan))
-  const code = await exitCode($, shell('launchctl bootout "gui/$(id -u)/$1" 2>/dev/null; launchctl bootstrap "gui/$(id -u)" "$2"', RELAY_LABEL, plist))
+  const code = await exitCode($, restartAgent(RELAY_LABEL, plist), AGENT_MS)
   return code === 0 ? 'started' : 'failed'
+}
+
+/** Loads the relay's LaunchAgent again when macOS no longer has it: updates up to 0.1.8 could leave it stopped until the next login. */
+export async function reviveRelay($: EngineInterface, plan: RelayPlan): Promise<void> {
+  if (plan.os !== 'mac') return
+  await exitCode($, shell('launchctl print "gui/$(id -u)/$1" >/dev/null 2>&1 || launchctl bootstrap "gui/$(id -u)" "$2"', RELAY_LABEL, macPlist(plan)))
 }
 
 async function installOnLinux($: EngineInterface, plan: RelayPlan): Promise<RelayInstalled> {

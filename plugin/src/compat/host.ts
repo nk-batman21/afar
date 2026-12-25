@@ -60,6 +60,19 @@ export function shell(script: string, ...args: string[]): string[] {
 }
 
 /**
+ * Loads a LaunchAgent from its file, in place of the one running under its
+ * label. macOS takes a stopped service down after `bootout` returns, and
+ * refuses to load it again until then (about half a second, longer for one
+ * that is slow to exit), so the load is tried again for ten seconds.
+ */
+export function restartAgent(label: string, plist: string): string[] {
+  return shell('launchctl bootout "gui/$(id -u)/$1" 2>/dev/null; tries=0; ' +
+    'until launchctl bootstrap "gui/$(id -u)" "$2" 2>/dev/null; do tries=$((tries+1)); [ "$tries" -ge 40 ] && exit 1; sleep 0.25; done', label, plist)
+}
+/** How long restartAgent may take in all, its tries and the launchctl calls between them. */
+export const AGENT_MS = 30_000
+
+/**
  * Runs a script in Windows PowerShell, found by its full path, with values
  * passed as variables so no path is ever parsed as code: its exit code, or
  * undefined when it could not start.

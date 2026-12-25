@@ -16,7 +16,7 @@ import { registry, type Member } from '../mirror/registry'
 import { HERE_KEY } from './home'
 import { namedNet, obtainNet, type NetBinary } from './net-download'
 import { installNetService, netBinary, netIsSetUp } from './net-service'
-import { COPIES_KEY, installRelayService, relayBinary, relayPlan, relaySettings, type Copies, type RelayPlan } from './service'
+import { COPIES_KEY, installRelayService, relayBinary, relayPlan, relaySettings, reviveRelay, type Copies, type RelayPlan } from './service'
 
 // Keeps the relay on this computer on the programs this Afar runs
 // (docs/no-server.md, "Updates"). Its service runs copies of afar-core and
@@ -146,8 +146,11 @@ export async function updateRelayHere($: EngineInterface, deps: UpdateDeps, isNo
   const plan = await planHere($)
   const stale = plan ? await staleCopies($, plan, deps) : []
   // The lease comes before the question, so two sessions starting together never both ask.
-  if (!plan || !stale.length || !(await takeUpdate($))) return undefined
-  return await updateHeld($, plan, stale, deps, isNow)
+  if (!plan || !(await takeUpdate($))) return undefined
+  if (stale.length) return await updateHeld($, plan, stale, deps, isNow)
+  // Under the lease, so never between another session's stop and start.
+  await reviveRelay($, plan).finally(() => releaseUpdate($))
+  return undefined
 }
 
 export const NOT_HERE = 'Afar did not set up a relay on this computer, so there is nothing to update. /afar relay sets one up.'

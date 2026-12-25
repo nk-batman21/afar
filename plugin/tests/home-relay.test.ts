@@ -8,7 +8,7 @@ import { FUNNEL_DOCS, HERE_KEY, HERE_YES, INSTALL, INSTALL_PAGE, installStep, SI
 import { lookHere, lookTailscale } from '../src/own-relay/here'
 import {
   HOME_RELAY_PORT, installRelayService, isPlainRelayPlan, RELAY_LABEL, RELAY_TASK, RELAY_UNIT, relayAgent, relayCommand,
-  relayUnit, removeRelayService, WINDOWS_RELAY_RUN, WINDOWS_RELAY_STOP, windowsRelaySettings, type RelayPlan,
+  relayUnit, removeRelayService, reviveRelay, WINDOWS_RELAY_RUN, WINDOWS_RELAY_STOP, windowsRelaySettings, type RelayPlan,
 } from '../src/own-relay/service'
 import { createTicket, exportPublicKey, generateKeyPair, type Envelope } from '../src/vendor/deps.js'
 import { currentRelay, relayStatusText, routeText } from '../src/route'
@@ -171,7 +171,19 @@ test('macOS writes the LaunchAgent and loads it again so a new copy starts', asy
   expect(m.writes.get('/Users/me & co/Library/LaunchAgents/dev.afar.relay.plist')).toBe(relayAgent(mac))
   expect(m.runs.find(run => script(run).includes('launchctl bootstrap'))!.argv.slice(-2)).toEqual([RELAY_LABEL,
     '/Users/me & co/Library/LaunchAgents/dev.afar.relay.plist'])
+  // macOS refuses the load while it still takes the old one down, so it is tried again.
+  expect(script(m.runs.find(run => script(run).includes('launchctl bootstrap'))!)).toMatch(/bootout .*until launchctl bootstrap .*sleep/)
   expect(m.runs.some(run => run.argv[0] === 'chmod' && run.argv[2] === '/Users/me & co/.claude/afar-relay/afar-core')).toBe(true)
+})
+
+test('macOS loads a relay an earlier update left stopped, and leaves one it still has', async () => {
+  const m = machine()
+  await reviveRelay(m.$, mac)
+  expect(script(m.runs[0]!)).toMatch(/^launchctl print .* \|\| launchctl bootstrap /)
+  expect(m.runs[0]!.argv.slice(-2)).toEqual([RELAY_LABEL, '/Users/me & co/Library/LaunchAgents/dev.afar.relay.plist'])
+  m.runs.length = 0
+  await reviveRelay(m.$, linux)
+  expect(m.runs).toEqual([])
 })
 
 test('Linux enables a user unit and lingering so the relay starts at boot, and removal turns off only what it turned on', async () => {

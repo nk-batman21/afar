@@ -1,6 +1,6 @@
 import type { EngineInterface } from 'claude-code'
 import { removeFile, sameFiles } from '../compat/files'
-import { exitCode, powershell, shell } from '../compat/host'
+import { AGENT_MS, exitCode, powershell, restartAgent, shell } from '../compat/host'
 import { systemdQuote, WINDOWS_OWN_ONLY, WINDOWS_REGISTER, windowsStopLoop, windowsStopProgram } from '../launch/login-item'
 import { placeCopy, type RelayPlan } from './service'
 
@@ -250,7 +250,7 @@ async function startNet($: EngineInterface, plan: RelayPlan, name?: string): Pro
       const plist = macPlist(plan, name)
       if ((await exitCode($, shell('mkdir -p "$1"', plan.home + '/Library/LaunchAgents'))) !== 0) return 'failed'
       await $.fs.write(plist, netAgent(plan, name))
-      return await exitCode($, shell('launchctl bootout "gui/$(id -u)/$1" 2>/dev/null; launchctl bootstrap "gui/$(id -u)" "$2"', names.label, plist)) === 0
+      return await exitCode($, restartAgent(names.label, plist), AGENT_MS) === 0
         ? 'started' : 'failed'
     }
     const unit = await unitFile($, plan, name)
