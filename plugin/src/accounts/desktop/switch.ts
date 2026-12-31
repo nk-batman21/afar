@@ -123,7 +123,8 @@ export async function startDesktopSwitch($: EngineInterface, ask: SwitchAsk): Pr
     label = ask.label.trim()
     if (!label || label.length > DESKTOP_LABEL_MOST) return refused(`Give the account a label of up to ${DESKTOP_LABEL_MOST} characters, like Personal.`)
     if (list.accounts.some(a => a.label.toLowerCase() === label.toLowerCase())) return refused('An account already has that label.')
-    newFolder = await freeName($, paths, asideName(paths, slugOf(label)), list.accounts.map(a => a.folder))
+    const taken = list.accounts.map(a => a.folder)
+    newFolder = await freeName($, paths, asideName(paths, slugOf(label), taken), taken)
   }
   const parkName = await freeName($, paths, current.folder, [target?.folder, newFolder].filter((f): f is string => !!f))
   const park = at(parkName)

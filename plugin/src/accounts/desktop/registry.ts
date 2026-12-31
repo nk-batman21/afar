@@ -12,7 +12,7 @@ import { asideName, DATA_MARKS, foldersBeside, labelOfFolder, slugOf, type Deskt
 export type DesktopAccount = {
   id: string
   label: string
-  /** The folder, in Desktop's parent, its data is kept in while another account uses Desktop. */
+  /** The folder, by its path from Desktop's parent, its data is kept in while another account uses Desktop. */
   folder: string
   /** The Claude account, once a session ran on it. */
   accountId?: string
@@ -122,9 +122,9 @@ export async function desktopAccounts($: EngineInterface, paths: DesktopPaths, n
     }
     if (!current) {
       const label = (email?.split('@')[0] ?? 'Claude Desktop').slice(0, LABEL_MOST)
-      const taken = new Set(saved.accounts.map(a => a.folder))
-      let folder = asideName(paths, slugOf(label))
-      for (let n = 2; taken.has(folder); n++) folder = asideName(paths, slugOf(label) + '-' + n)
+      const taken = saved.accounts.map(a => a.folder)
+      let folder = asideName(paths, slugOf(label), taken)
+      for (let n = 2; taken.includes(folder); n++) folder = asideName(paths, slugOf(label) + '-' + n, taken)
       current = { id: newId(), label, folder }
       saved.accounts.push(current)
     }

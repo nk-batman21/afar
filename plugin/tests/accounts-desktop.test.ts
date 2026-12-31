@@ -2,7 +2,7 @@ import type { EngineInterface } from 'claude-code'
 import { expect, test } from 'claude-code/testing'
 
 import { desktopInChain, launchOf } from '../src/accounts/desktop/app'
-import { asideName, desktopPathsOf, labelOfFolder, mayBeDesktopFolder, slugOf } from '../src/accounts/desktop/folders'
+import { asideName, desktopPathsOf, foldersBeside, labelOfFolder, mayBeDesktopFolder, slugOf } from '../src/accounts/desktop/folders'
 import { DESKTOP_KEY, desktopAccounts, expectNew, expectSwitch, forgetDesktopAccount } from '../src/accounts/desktop/registry'
 import { posixParams, startDesktopSwitch, windowsLauncher, type SwitchParams } from '../src/accounts/desktop/switch'
 
@@ -12,6 +12,7 @@ import { posixParams, startDesktopSwitch, windowsLauncher, type SwitchParams } f
 
 const WIN_EXEC = 'C:\\Users\\me\\AppData\\Local\\Claude-Data\\claude_abc123\\claude-code\\2.1.345\\a9\\claude.exe'
 const MAC_EXEC = '/Users/me/Library/Application Support/Claude/claude-code/2.1.345/claude'
+const MAC_FIXED_EXEC = '/Users/me/Library/Application Support/Claude/claude-code-fixed/a/claude.app/Contents/MacOS/claude'
 const LINUX_EXEC = '/home/me/.config/Claude/claude-code/2.1.345/claude'
 
 test("Desktop's data folder is the one that holds its Claude Code, on each system", () => {
@@ -24,6 +25,8 @@ test("Desktop's data folder is the one that holds its Claude Code, on each syste
     isWindows: false, isOwnParent: false,
   })
   expect(desktopPathsOf(LINUX_EXEC, false)?.data).toBe('/home/me/.config/Claude')
+  // On macOS Desktop may run a second copy, in a folder of another name.
+  expect(desktopPathsOf(MAC_FIXED_EXEC, false)).toEqual(desktopPathsOf(MAC_EXEC, false))
   // A Claude Code that is not Desktop's, or a path too short to have a parent, names no data folder.
   expect(desktopPathsOf('C:\\Users\\me\\.local\\bin\\claude.exe', true)).toBeUndefined()
   expect(desktopPathsOf('/claude-code/claude', false)).toBeUndefined()
@@ -239,4 +242,44 @@ test('the Windows launcher runs the helper once, quotes each path, and doubles a
     '"C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe" -NoProfile -ExecutionPolicy Bypass -File "C:\\a b\\desktop-switch.ps1" ' +
       '-Params "C:\\data 100%%\\desktop-switch-x.json"',
     '(goto) 2>nul & del "%~f0"', ''])
+})
+
+test('accounts kept together in a folder of their own beside Desktop are listed, switched to, and joined by the one set aside', async () => {
+  const support = '/Users/me/Library/Application Support'
+  const kept = 'Claude Desktop Profiles'
+  const folders: Record<string, string[]> = {
+    [support]: ['Claude', kept, 'Slack'], [support + '/' + kept]: ['saved-work', 'saved-empty', 'backup-work'], [support + '/Slack']: ['saved-x'],
+  }
+  const data = [support + '/Claude', support + '/' + kept + '/saved-work', support + '/' + kept + '/backup-work', support + '/Slack/saved-x']
+  const store = new Map<string, unknown>()
+  const writes = new Map<string, string>()
+  const env: Record<string, string> = { CLAUDE_CODE_ENTRYPOINT: 'claude-desktop', CLAUDE_CODE_EXECPATH: MAC_FIXED_EXEC, HOME: '/Users/me',
+    CLAUDE_CODE_ACCOUNT_UUID: 'acct-home', CLAUDE_CODE_USER_EMAIL: 'home@example.com' }
+  const $ = {
+    env: { get: async (name: string) => env[name] },
+    plugin: { root: '/Users/me/.claude/plugins/cache/afar/afar/0.1.5' },
+    session: { id: async () => '0f0e0d0c-0000-4000-8000-000000000001', cwd: async () => '/Users/me/shop', identity: async () => ({ accountId: 'acct-home' }) },
+    store: { get: async (key: string) => store.get(key), set: async (key: string, value: unknown) => { store.set(key, structuredClone(value)) } },
+    fs: {
+      list: async (path: string) => (folders[path] ?? []).map(name => ({ name, kind: 'dir', isLink: false })),
+      exists: async (path: string) => data.some(f => path === f || path === f + '/config.json' || path === f + '/Local State'),
+      read: async () => { throw Error('ENOENT') }, stat: async () => { throw Error('ENOENT') },
+      write: async (path: string, text: string) => { writes.set(path, text) },
+    },
+    process: {
+      run: async (argv: readonly string[]) => ({ exitCode: 0, stderr: '', stdout: argv[0] === 'uname' ? 'Darwin\n'
+        : argv.some(a => a.includes('PPID')) ? `9\t${MAC_FIXED_EXEC}\n8\t/Applications/Claude.app/Contents/MacOS/Claude\n` : '' }),
+      hookEnv: async () => ({ CLAUDE_PLUGIN_DATA: '/Users/me/.claude/plugins/data/afar-afar' }),
+    },
+  } as unknown as EngineInterface
+  const paths = desktopPathsOf(MAC_FIXED_EXEC, false)!
+  expect(await foldersBeside($, paths)).toEqual([kept + '/saved-work'])
+  const list = await desktopAccounts($, paths)
+  expect(list.accounts.map(a => [a.label, a.folder])).toEqual([['work', kept + '/saved-work'], ['home', kept + '/saved-home']])
+  const said = await startDesktopSwitch($, { kind: 'switch', accountId: list.accounts[0]!.id })
+  expect(said.isError).toBe(false)
+  const params = [...writes].find(([path]) => path.endsWith('.params'))![1]
+  expect(params).toContain(`data='${support}/Claude'\npark='${support}/${kept}/saved-home'\ntarget='${support}/${kept}/saved-work'\n`)
+  expect(params).toContain(`claude_1_path='${support}/${kept}/saved-home/claude-code-fixed/a/claude.app/Contents/MacOS/claude'`)
+  expect(params).toContain("desktop_pid='8'")
 })
